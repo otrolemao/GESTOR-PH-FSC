@@ -677,7 +677,33 @@ app.get('/api/muestras', async (req, res, next) => {
   try {
     const filtro = req.query.rol === 'operador' ? { registrado_por: 'operador' } : {};
     const muestras = await Muestra.find(filtro).sort({ fecha: -1 }).limit(100);
-    res.json(muestras);
+    const ids = muestras.map((m) => m._id);
+    const alertas = await Alerta.find({
+      muestra_id: { $in: ids },
+      tipo: { $ne: 'notificacion_admin' }
+    }).sort({ fecha: -1 });
+
+    const porMuestra = new Map();
+    for (const alerta of alertas) {
+      const clave = String(alerta.muestra_id);
+      if (!porMuestra.has(clave)) porMuestra.set(clave, []);
+      porMuestra.get(clave).push({
+        _id: alerta._id,
+        parametro: alerta.parametro || 'pH',
+        tipo: alerta.tipo,
+        mensaje: alerta.mensaje,
+        detalle: alerta.detalle,
+        severidad: alerta.severidad,
+        valor_observado: alerta.valor_observado,
+        umbral: alerta.umbral,
+        unidad: alerta.unidad
+      });
+    }
+
+    res.json(muestras.map((m) => ({
+      ...m.toObject(),
+      alertas: porMuestra.get(String(m._id)) || []
+    })));
   } catch (err) {
     next(err);
   }

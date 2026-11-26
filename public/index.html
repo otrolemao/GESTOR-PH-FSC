@@ -317,9 +317,12 @@
               <th>LOTE</th>
               <th>PH</th>
               <th>TEMP (°C)</th>
+              <th>RCS (cel/mL)</th>
+              <th>UFC (UFC/mL)</th>
               <th>LITROS</th>
               <th>ORIGEN</th>
-              <th>ESTADO</th>
+              <th>ALERTAS</th>
+              <th>ESTADO pH</th>
               <th id="thAccion" class="hidden">ACCIÓN</th>
             </tr>
           </thead>
@@ -598,11 +601,18 @@
       }
 
       tbody.innerHTML = muestras.map((m) => {
-        const badgeClass = m.valor_ph < 6.5 ? 'badge-crit' : (m.valor_ph <= 6.6 ? 'badge-warn' : 'badge-ok');
+        const alertas = m.alertas || [];
+        const graves = alertas.some((a) => a.severidad === 'critica' || a.severidad === 'alta');
+        const badgeClass = m.estado === 'CRÍTICO' || m.estado === 'SOSPECHA_MASTITIS' || graves
+          ? 'badge-crit'
+          : (m.estado === 'ATENCIÓN' || Number(m.valor_ph) <= 6.6 || alertas.some((a) => a.severidad === 'media'))
+            ? 'badge-warn' : 'badge-ok';
         const checkTd = rolActual === 'admin'
           ? `<td><input type="checkbox" class="row-check" value="${m._id}" aria-label="Seleccionar muestra" /></td>`
           : '';
-        const esCritica = m.estado === 'CRÍTICO' || Number(m.valor_ph) < Number(document.getElementById('inputPhCritico').value || 6.5);
+        const esCritica = m.estado === 'CRÍTICO' || m.estado === 'SOSPECHA_MASTITIS'
+          || Number(m.valor_ph) < Number(document.getElementById('inputPhCritico').value || 6.5)
+          || graves;
         const accionTd = rolActual === 'operador'
           ? `<td>${esCritica ? `<button class="btn-danger btn-separar" data-lote="${escapeHtml(m.lote)}">Separar lote</button>` : ''}</td>`
           : '';
@@ -611,15 +621,33 @@
             ${checkTd}
             <td>${new Date(m.fecha).toLocaleString('es-CL')}</td>
             <td>${escapeHtml(m.lote)}</td>
-            <td><strong>${m.valor_ph.toFixed(2)}</strong></td>
-            <td>${m.temperatura.toFixed(1)}</td>
+            <td><strong>${Number(m.valor_ph).toFixed(2)}</strong></td>
+            <td>${Number(m.temperatura).toFixed(1)}</td>
+            <td>${m.rcs ? Number(m.rcs).toLocaleString('es-CL') : '—'}</td>
+            <td>${m.ufc ? Number(m.ufc).toLocaleString('es-CL') : '—'}</td>
             <td>${m.volumen_litros}</td>
             <td>${m.origen === 'sensor_mock' ? 'Sensor pH' : 'Manual'}</td>
-            <td><span class="badge ${badgeClass}">${escapeHtml(m.estado)}</span></td>
+            <td>${renderAlertasFila(alertas)}</td>
+            <td><span class="badge ${badgeClass}">${escapeHtml(m.estado)}</span>${m.estado_lote === 'RECHAZADO' ? ' <span class="badge badge-crit">Separado</span>' : ''}</td>
             ${accionTd}
           </tr>
         `;
       }).join('');
+    }
+
+    function renderAlertasFila(alertas) {
+      if (!alertas.length) return '<span class="badge badge-ok">Sin alertas</span>';
+      const visibles = alertas.slice(0, 3);
+      const badges = visibles.map((a) => {
+        const clase = a.severidad === 'critica' || a.severidad === 'alta'
+          ? 'badge-crit' : a.severidad === 'media' ? 'badge-warn' : 'badge-ok';
+        const detalle = a.detalle || a.mensaje || '';
+        return `<span class="badge ${clase}" title="${escapeHtml(detalle)}" style="display:inline-block; margin:1px 3px 1px 0;">${escapeHtml(String(a.parametro || 'pH').toUpperCase())}</span>`;
+      }).join('');
+      const extra = alertas.length > visibles.length
+        ? `<span style="color:var(--muted);" title="${escapeHtml(alertas.map((a) => a.detalle || a.mensaje).join(' | '))}">+${alertas.length - visibles.length}</span>`
+        : '';
+      return `<div style="min-width:140px;">${badges}${extra}</div>`;
     }
 
     function renderRegistros() {
