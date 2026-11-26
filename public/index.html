@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fundo San Carlos - Control de pH (MongoDB Mock)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    :root {
+      --bg: #0c0c0f;
+      --panel: #15151a;
+      --border: #272730;
+      --text: #e4e4e7;
+      --muted: #9ca3af;
+      --orange: #f97316;
+      --orange-hover: #ea580c;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      padding: 20px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      font-family: monospace;
+      font-size: 1.1rem;
+      letter-spacing: 1px;
+      font-weight: bold;
+    }
+    .brand span { color: var(--orange); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    select, input, button {
+      background: #1d1d24;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--orange-hover); }
+
+    .btn-sim-active {
+      background: #14532d;
+      border-color: var(--green);
+      color: #bbf7d0;
+    }
+
+    .btn-danger {
+      background: #450a0a;
+      border-color: var(--red);
+      color: #fecaca;
+    }
+
+    .grid-top {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-top { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      font-family: monospace;
+      font-size: 0.95rem;
+      color: var(--muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .form-group { margin-bottom: 12px; }
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .form-group input, .form-group select { width: 100%; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-family: monospace; font-size: 0.8rem; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: monospace;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.15); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-warn { background: rgba(234, 179, 8, 0.15); color: var(--yellow); border: 1px solid rgba(234, 179, 8, 0.4); }
+    .badge-crit { background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+
+    .kpi {
+      background: #101014;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .kpi.highlight { border-color: var(--orange); }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; font-family: monospace; }
+    .kpi-value { font-size: 1.6rem; font-weight: 700; margin-top: 6px; }
+    .kpi.highlight .kpi-value { color: var(--orange); }
+    .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+    .table-wrap { max-height: 320px; overflow-y: auto; }
+    .hidden { display: none !important; }
+
+    .alert-item {
+      padding: 8px 12px;
+      border-left: 3px solid var(--red);
+      background: rgba(239, 68, 68, 0.08);
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">FUNDO SAN CARLOS - <span>CONTROL DE PH</span> // MONGODB MOCK</div>
+    <div class="controls">
+      <label style="font-size: 0.8rem; color: var(--muted);">VISTA ROL:</label>
+      <select id="rolSelect">
+        <option value="admin">Administrador</option>
+        <option value="supervisor">Supervisor</option>
+        <option value="operador">Operador</option>
+      </select>
+      <button id="btnSimularUna" class="btn-primary">Simular Lectura</button>
+      <button id="btnAutoSim">Sensor Auto (5s): OFF</button>
+    </div>
+  </header>
+
+  <div class="grid-top" id="topGrid">
+    <!-- Formulario Manual -->
+    <div class="card" id="cardFormulario" style="margin-bottom: 0;">
+      <h2>Registrar Nueva Muestra</h2>
+      <form id="formMuestra">
+        <div class="form-group">
+          <label>Lote / Estanque</label>
+          <select id="inputLote">
+            <option value="ESTANQUE-A">ESTANQUE-A</option>
+            <option value="ESTANQUE-B">ESTANQUE-B</option>
+            <option value="CAMION-01">CAMION-01</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Valor de pH (0 - 14)</label>
+          <input type="number" step="0.01" min="0" max="14" id="inputPh" placeholder="Ej: 6.75" required />
+        </div>
+        <div class="form-group">
+          <label>Temperatura (°C)</label>
+          <input type="number" step="0.1" id="inputTemp" placeholder="Ej: 4.2" required />
+        </div>
+        <div class="form-group">
+          <label>Volumen (Litros)</label>
+          <input type="number" min="1" id="inputVol" placeholder="Ej: 1000" required />
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%;">Guardar Muestra</button>
+      </form>
+    </div>
+
+    <!-- Historial -->
+    <div class="card" style="margin-bottom: 0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0; border:none; padding:0;">Historial de Calidad</h2>
+        <div style="display:flex; gap:8px;">
+          <button id="btnEliminar" class="btn-danger">Eliminar Seleccionados</button>
+          <button id="btnRefrescar">Actualizar</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th id="thCheck"><input type="checkbox" id="checkAll" /></th>
+              <th>FECHA</th>
+              <th>LOTE</th>
+              <th>PH</th>
+              <th>TEMP (°C)</th>
+              <th>LITROS</th>
+              <th>ORIGEN</th>
+              <th>ESTADO</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyHistorial"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gráfico de Tendencia -->
+  <div class="card" id="cardGrafico">
+    <h2>Tendencia de pH (Límite Crítico: 6.5)</h2>
+    <div style="height: 280px;">
+      <canvas id="phChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Deductor de Precios -->
+  <div class="card" id="cardPrecios">
+    <h2>Deductor de Precios (Última Muestra)</h2>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Última Muestra · pH</div>
+        <div class="kpi-value" id="kpiPh">--</div>
+        <div class="kpi-sub" id="kpiFecha">Sin datos</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Precio por Litro</div>
+        <div class="kpi-value" id="kpiPrecio">$0</div>
+        <div class="kpi-sub" id="kpiTramo">--</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Volumen</div>
+        <div class="kpi-value" id="kpiVol">0 L</div>
+        <div class="kpi-sub" id="kpiLote">--</div>
+      </div>
+      <div class="kpi highlight">
+        <div class="kpi-label">Total Estimado</div>
+        <div class="kpi-value" id="kpiTotal">$0</div>
+        <div class="kpi-sub">Precio × Volumen</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alertas MongoDB -->
+  <div class="card" id="cardAlertas">
+    <h2>Alertas Críticas Registradas (Colección MongoDB: alertas)</h2>
+    <div id="listaAlertas">Sin alertas críticas.</div>
+  </div>
+
+  <script>
+    let chartInstance = null;
+    let autoSimInterval = null;
+    let rolActual = 'admin';
+
+    const formatoCLP = (n) => '$' + Number(n).toLocaleString('es-CL');
+
+    function aplicarPermisosPorRol() {
+      const cardForm = document.getElementById('cardFormulario');
+      const cardGraf = document.getElementById('cardGrafico');
+      const cardPrec = document.getElementById('cardPrecios');
+      const cardAler = document.getElementById('cardAlertas');
+      const btnElim = document.getElementById('btnEliminar');
+      const thCheck = document.getElementById('thCheck');
+      const topGrid = document.getElementById('topGrid');
+
+      if (rolActual === 'admin') {
+        cardForm.classList.remove('hidden');
+        cardGraf.classList.remove('hidden');
+        cardPrec.classList.remove('hidden');
+        cardAler.classList.remove('hidden');
+        btnElim.classList.remove('hidden');
+        thCheck.classList.remove('hidden');
+        topGrid.style.gridTemplateColumns = '320px 1fr';
+      } else if (rolActual === 'supervisor') {
+        cardForm.classList.add('hidden');
+        cardGraf.classList.remove('hidden');
+        cardPrec.classList.add('hidden');
+        cardAler.classList.remove('hidden');
+        btnElim.classList.add('hidden');
+        thCheck.classList.add('hidden');
+        topGrid.style.gridTemplateColumns = '1fr';
+      } else {
+        // operador
+        cardForm.classList.remove('hidden');
+        cardGraf.classList.add('hidden');
+        cardPrec.classList.add('hidden');
+        cardAler.classList.add('hidden');
+        btnElim.classList.add('hidden');
+        thCheck.classList.add('hidden');
+        topGrid.style.gridTemplateColumns = '320px 1fr';
+      }
+    }
+
+    async function cargarDatos() {
+      const resM = await fetch(`/api/muestras?rol=${rolActual}`);
+      const muestras = await resM.json();
+
+      renderTabla(muestras);
+      renderGrafico(muestras);
+      renderPrecios(muestras[0]);
+
+      const resA = await fetch('/api/alertas');
+      const alertas = await resA.json();
+      renderAlertas(alertas);
+    }
+
+    function renderTabla(muestras) {
+      const tbody = document.getElementById('tbodyHistorial');
+      if (!muestras.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No hay muestras registradas para este rol.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = muestras.map((m) => {
+        const badgeClass = m.valor_ph < 6.5 ? 'badge-crit' : (m.valor_ph <= 6.6 ? 'badge-warn' : 'badge-ok');
+        const checkTd = rolActual === 'admin'
+          ? `<td><input type="checkbox" class="row-check" value="${m._id}" /></td>`
+          : '';
+        return `
+          <tr>
+            ${checkTd}
+            <td>${new Date(m.fecha).toLocaleString('es-CL')}</td>
+            <td>${m.lote}</td>
+            <td><strong>${m.valor_ph.toFixed(2)}</strong></td>
+            <td>${m.temperatura.toFixed(1)}</td>
+            <td>${m.volumen_litros}</td>
+            <td>${m.origen === 'sensor_mock' ? 'Sensor Mock' : 'Manual'}</td>
+            <td><span class="badge ${badgeClass}">${m.estado}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderGrafico(muestras) {
+      const ctx = document.getElementById('phChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+
+      const ordenadas = [...muestras].slice(0, 15).reverse();
+      const labels = ordenadas.map(m => new Date(m.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      const valores = ordenadas.map(m => m.valor_ph);
+      const umbral = ordenadas.map(() => 6.5);
+
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'pH medido',
+              data: valores,
+              borderColor: '#f97316',
+              backgroundColor: 'rgba(249, 115, 22, 0.15)',
+              fill: true,
+              tension: 0.35,
+              pointRadius: 4
+            },
+            {
+              label: 'Límite crítico (6.5)',
+              data: umbral,
+              borderColor: '#ef4444',
+              borderDash: [6, 6],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 5.8, max: 7.2, grid: { color: '#272730' }, ticks: { color: '#9ca3af' } },
+            x: { grid: { color: '#272730' }, ticks: { color: '#9ca3af' } }
+          },
+          plugins: {
+            legend: { labels: { color: '#e4e4e7' } }
+          }
+        }
+      });
+    }
+
+    function renderPrecios(ultima) {
+      if (!ultima) return;
+      document.getElementById('kpiPh').textContent = ultima.valor_ph.toFixed(2);
+      document.getElementById('kpiFecha').textContent = new Date(ultima.fecha).toLocaleString('es-CL');
+      document.getElementById('kpiPrecio').textContent = formatoCLP(ultima.precio_litro);
+      document.getElementById('kpiTramo').textContent = ultima.estado;
+      document.getElementById('kpiVol').textContent = `${ultima.volumen_litros} L`;
+      document.getElementById('kpiLote').textContent = ultima.lote;
+      document.getElementById('kpiTotal').textContent = formatoCLP(ultima.total_estimado);
+    }
+
+    function renderAlertas(alertas) {
+      const cont = document.getElementById('listaAlertas');
+      if (!alertas.length) {
+        cont.innerHTML = '<span style="color:var(--muted);">Sin alertas críticas.</span>';
+        return;
+      }
+      cont.innerHTML = alertas.map(a => `
+        <div class="alert-item">
+          <strong>${new Date(a.fecha).toLocaleTimeString('es-CL')}</strong> — ${a.mensaje}
+        </div>
+      `).join('');
+    }
+
+    // Eventos
+    document.getElementById('rolSelect').addEventListener('change', (e) => {
+      rolActual = e.target.value;
+      aplicarPermisosPorRol();
+      cargarDatos();
+    });
+
+    document.getElementById('formMuestra').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        lote: document.getElementById('inputLote').value,
+        valor_ph: document.getElementById('inputPh').value,
+        temperatura: document.getElementById('inputTemp').value,
+        volumen_litros: document.getElementById('inputVol').value,
+        registrado_por: rolActual === 'operador' ? 'operador' : 'admin'
+      };
+      const res = await fetch('/api/muestras', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        e.target.reset();
+        cargarDatos();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Error al guardar');
+      }
+    });
+
+    document.getElementById('btnSimularUna').addEventListener('click', async () => {
+      await fetch('/api/simular', { method: 'POST' });
+      cargarDatos();
+    });
+
+    document.getElementById('btnAutoSim').addEventListener('click', (e) => {
+      if (autoSimInterval) {
+        clearInterval(autoSimInterval);
+        autoSimInterval = null;
+        e.target.textContent = 'Sensor Auto (5s): OFF';
+        e.target.classList.remove('btn-sim-active');
+      } else {
+        autoSimInterval = setInterval(async () => {
+          await fetch('/api/simular', { method: 'POST' });
+          cargarDatos();
+        }, 5000);
+        e.target.textContent = 'Sensor Auto (5s): ON';
+        e.target.classList.add('btn-sim-active');
+      }
+    });
+
+    document.getElementById('btnRefrescar').addEventListener('click', cargarDatos);
+
+    document.getElementById('checkAll').addEventListener('change', (e) => {
+      document.querySelectorAll('.row-check').forEach(c => c.checked = e.target.checked);
+    });
+
+    document.getElementById('btnEliminar').addEventListener('click', async () => {
+      const ids = [...document.querySelectorAll('.row-check:checked')].map(c => c.value);
+      if (!ids.length) return alert('Selecciona al menos una muestra.');
+      await fetch('/api/muestras', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids })
+      });
+      document.getElementById('checkAll').checked = false;
+      cargarDatos();
+    });
+
+    // Inicio
+    aplicarPermisosPorRol();
+    cargarDatos();
+  </script>
+</body>
+</html>
