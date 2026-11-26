@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fundo San Carlos - Control de pH (MongoDB Mock)</title>
+  <title>Fundo San Carlos - Control de pH (Lechería)</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <style>
     :root {
-      --bg: #0c0c0f;
-      --panel: #15151a;
-      --border: #272730;
-      --text: #e4e4e7;
-      --muted: #9ca3af;
-      --orange: #f97316;
-      --orange-hover: #ea580c;
-      --green: #22c55e;
-      --yellow: #eab308;
-      --red: #ef4444;
+      --bg: #f4f7fa;          /* Blanco lácteo suave */
+      --panel: #ffffff;       /* Blanco puro para tarjetas */
+      --border: #e2e8f0;      /* Borde gris limpio */
+      --text: #1e293b;        /* Texto oscuro legible */
+      --muted: #64748b;       /* Texto secundario */
+      --primary: #0284c7;     /* Azul lechería */
+      --primary-hover: #0369a1;
+      --green: #16a34a;       /* Verde pradera (Óptimo) */
+      --yellow: #d97706;      /* Ámbar (Atención) */
+      --red: #dc2626;         /* Rojo (Crítico) */
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -28,38 +28,68 @@
     }
 
     header {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 20px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      padding-bottom: 16px;
       margin-bottom: 20px;
-      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
 
     .brand {
-      font-family: monospace;
+      font-family: 'Segoe UI', system-ui, sans-serif;
       font-size: 1.1rem;
-      letter-spacing: 1px;
-      font-weight: bold;
+      letter-spacing: 0.5px;
+      font-weight: 800;
+      color: #0f172a;
     }
-    .brand span { color: var(--orange); }
+    .brand span { color: var(--primary); }
 
     .controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
+    }
+
+    .sensor-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #166534;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
     }
 
     select, input, button {
-      background: #1d1d24;
+      background: #ffffff;
       color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
       padding: 8px 12px;
       font-size: 0.9rem;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid rgba(2, 132, 199, 0.25);
+      border-color: var(--primary);
     }
 
     button {
@@ -67,25 +97,21 @@
       font-weight: 600;
       transition: 0.15s;
     }
+    button:hover { background: #f1f5f9; }
 
     .btn-primary {
-      background: var(--orange);
-      border-color: var(--orange);
-      color: #fff;
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
     }
-    .btn-primary:hover { background: var(--orange-hover); }
-
-    .btn-sim-active {
-      background: #14532d;
-      border-color: var(--green);
-      color: #bbf7d0;
-    }
+    .btn-primary:hover { background: var(--primary-hover); }
 
     .btn-danger {
-      background: #450a0a;
-      border-color: var(--red);
-      color: #fecaca;
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #991b1b;
     }
+    .btn-danger:hover { background: #fecaca; }
 
     .grid-top {
       display: grid;
@@ -101,17 +127,18 @@
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 18px;
       margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
 
     .card h2 {
-      font-family: monospace;
-      font-size: 0.95rem;
-      color: var(--muted);
-      letter-spacing: 1px;
+      font-size: 0.9rem;
+      color: var(--primary);
+      letter-spacing: 0.5px;
       text-transform: uppercase;
+      font-weight: 700;
       margin-bottom: 14px;
       border-bottom: 1px solid var(--border);
       padding-bottom: 8px;
@@ -120,7 +147,8 @@
     .form-group { margin-bottom: 12px; }
     .form-group label {
       display: block;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
+      font-weight: 600;
       color: var(--muted);
       margin-bottom: 4px;
       text-transform: uppercase;
@@ -137,19 +165,24 @@
       padding: 10px 8px;
       border-bottom: 1px solid var(--border);
     }
-    th { color: var(--muted); font-family: monospace; font-size: 0.8rem; }
+    th {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      background: #f8fafc;
+    }
+    tbody tr:hover { background: #f8fafc; }
 
     .badge {
       display: inline-block;
-      padding: 3px 8px;
+      padding: 3px 10px;
       border-radius: 999px;
       font-size: 0.75rem;
       font-weight: 700;
-      font-family: monospace;
     }
-    .badge-ok { background: rgba(34, 197, 94, 0.15); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.4); }
-    .badge-warn { background: rgba(234, 179, 8, 0.15); color: var(--yellow); border: 1px solid rgba(234, 179, 8, 0.4); }
-    .badge-crit { background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-ok { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+    .badge-warn { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+    .badge-crit { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
 
     .kpi-grid {
       display: grid;
@@ -158,43 +191,49 @@
     }
 
     .kpi {
-      background: #101014;
+      background: #f8fafc;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 10px;
       padding: 14px;
     }
-    .kpi.highlight { border-color: var(--orange); }
-    .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; font-family: monospace; }
-    .kpi-value { font-size: 1.6rem; font-weight: 700; margin-top: 6px; }
-    .kpi.highlight .kpi-value { color: var(--orange); }
+    .kpi.highlight {
+      background: #f0f9ff;
+      border-color: #7dd3fc;
+    }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .kpi-value { font-size: 1.6rem; font-weight: 800; margin-top: 6px; color: #0f172a; }
+    .kpi.highlight .kpi-value { color: var(--primary); }
     .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
 
     .table-wrap { max-height: 320px; overflow-y: auto; }
     .hidden { display: none !important; }
 
     .alert-item {
-      padding: 8px 12px;
-      border-left: 3px solid var(--red);
-      background: rgba(239, 68, 68, 0.08);
+      padding: 10px 12px;
+      border-left: 4px solid var(--red);
+      background: #fef2f2;
+      color: #7f1d1d;
       margin-bottom: 8px;
       font-size: 0.85rem;
-      border-radius: 4px;
+      border-radius: 6px;
     }
   </style>
 </head>
 <body>
 
   <header>
-    <div class="brand">FUNDO SAN CARLOS - <span>CONTROL DE PH</span> // MONGODB MOCK</div>
+    <div class="brand">FUNDO SAN CARLOS · <span>CONTROL DE CALIDAD DE LECHE</span></div>
     <div class="controls">
-      <label style="font-size: 0.8rem; color: var(--muted);">VISTA ROL:</label>
+      <div class="sensor-status" id="sensorStatus">
+        <span class="dot-live"></span>
+        <span>Sensor en línea · Lectura automática (~5 min)</span>
+      </div>
+      <label style="font-size: 0.8rem; color: var(--muted); font-weight: 600;">VISTA ROL:</label>
       <select id="rolSelect">
         <option value="admin">Administrador</option>
         <option value="supervisor">Supervisor</option>
         <option value="operador">Operador</option>
       </select>
-      <button id="btnSimularUna" class="btn-primary">Simular Lectura</button>
-      <button id="btnAutoSim">Sensor Auto (5s): OFF</button>
     </div>
   </header>
 
@@ -299,7 +338,6 @@
 
   <script>
     let chartInstance = null;
-    let autoSimInterval = null;
     let rolActual = 'admin';
 
     const formatoCLP = (n) => '$' + Number(n).toLocaleString('es-CL');
@@ -330,7 +368,6 @@
         thCheck.classList.add('hidden');
         topGrid.style.gridTemplateColumns = '1fr';
       } else {
-        // operador
         cardForm.classList.remove('hidden');
         cardGraf.classList.add('hidden');
         cardPrec.classList.add('hidden');
@@ -354,6 +391,23 @@
       renderAlertas(alertas);
     }
 
+    // Genera una lectura aleatoria automáticamente cada ~5 minutos (entre 4.5 y 5.5 min)
+    function programarSiguienteLectura() {
+      const minMs = 4.5 * 60 * 1000; // 4 min 30 seg
+      const maxMs = 5.5 * 60 * 1000; // 5 min 30 seg
+      const esperaMs = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
+
+      setTimeout(async () => {
+        try {
+          await fetch('/api/simular', { method: 'POST' });
+          await cargarDatos();
+        } catch (err) {
+          console.error('Error al recibir lectura automática:', err);
+        }
+        programarSiguienteLectura();
+      }, esperaMs);
+    }
+
     function renderTabla(muestras) {
       const tbody = document.getElementById('tbodyHistorial');
       if (!muestras.length) {
@@ -374,7 +428,7 @@
             <td><strong>${m.valor_ph.toFixed(2)}</strong></td>
             <td>${m.temperatura.toFixed(1)}</td>
             <td>${m.volumen_litros}</td>
-            <td>${m.origen === 'sensor_mock' ? 'Sensor Mock' : 'Manual'}</td>
+            <td>${m.origen === 'sensor_mock' ? 'Sensor pH' : 'Manual'}</td>
             <td><span class="badge ${badgeClass}">${m.estado}</span></td>
           </tr>
         `;
@@ -386,7 +440,7 @@
       if (chartInstance) chartInstance.destroy();
 
       const ordenadas = [...muestras].slice(0, 15).reverse();
-      const labels = ordenadas.map(m => new Date(m.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      const labels = ordenadas.map(m => new Date(m.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }));
       const valores = ordenadas.map(m => m.valor_ph);
       const umbral = ordenadas.map(() => 6.5);
 
@@ -398,8 +452,8 @@
             {
               label: 'pH medido',
               data: valores,
-              borderColor: '#f97316',
-              backgroundColor: 'rgba(249, 115, 22, 0.15)',
+              borderColor: '#0284c7',
+              backgroundColor: 'rgba(2, 132, 199, 0.12)',
               fill: true,
               tension: 0.35,
               pointRadius: 4
@@ -407,7 +461,7 @@
             {
               label: 'Límite crítico (6.5)',
               data: umbral,
-              borderColor: '#ef4444',
+              borderColor: '#dc2626',
               borderDash: [6, 6],
               pointRadius: 0,
               fill: false
@@ -418,11 +472,11 @@
           responsive: true,
           maintainAspectRatio: false,
           scales: {
-            y: { min: 5.8, max: 7.2, grid: { color: '#272730' }, ticks: { color: '#9ca3af' } },
-            x: { grid: { color: '#272730' }, ticks: { color: '#9ca3af' } }
+            y: { min: 5.8, max: 7.2, grid: { color: '#e2e8f0' }, ticks: { color: '#475569' } },
+            x: { grid: { color: '#e2e8f0' }, ticks: { color: '#475569' } }
           },
           plugins: {
-            legend: { labels: { color: '#e4e4e7' } }
+            legend: { labels: { color: '#1e293b' } }
           }
         }
       });
@@ -482,27 +536,6 @@
       }
     });
 
-    document.getElementById('btnSimularUna').addEventListener('click', async () => {
-      await fetch('/api/simular', { method: 'POST' });
-      cargarDatos();
-    });
-
-    document.getElementById('btnAutoSim').addEventListener('click', (e) => {
-      if (autoSimInterval) {
-        clearInterval(autoSimInterval);
-        autoSimInterval = null;
-        e.target.textContent = 'Sensor Auto (5s): OFF';
-        e.target.classList.remove('btn-sim-active');
-      } else {
-        autoSimInterval = setInterval(async () => {
-          await fetch('/api/simular', { method: 'POST' });
-          cargarDatos();
-        }, 5000);
-        e.target.textContent = 'Sensor Auto (5s): ON';
-        e.target.classList.add('btn-sim-active');
-      }
-    });
-
     document.getElementById('btnRefrescar').addEventListener('click', cargarDatos);
 
     document.getElementById('checkAll').addEventListener('change', (e) => {
@@ -524,6 +557,7 @@
     // Inicio
     aplicarPermisosPorRol();
     cargarDatos();
+    programarSiguienteLectura();
   </script>
 </body>
 </html>
