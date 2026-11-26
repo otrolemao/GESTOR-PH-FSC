@@ -217,44 +217,69 @@
       border-radius: 6px;
     }
   </style>
+  <link rel="stylesheet" href="/design.css" />
 </head>
 <body>
-
+  <aside class="sidebar" aria-label="Navegación principal">
+    <a class="sidebar-brand" href="#inicio"><span class="brand-symbol" aria-hidden="true">S<span>C</span></span><span>San Carlos<small>GESTIÓN LECHERA</small></span></a>
+    <div class="nav-caption">ESPACIO DE TRABAJO</div>
+    <nav>
+      <a class="nav-active" href="#inicio"><span aria-hidden="true">▦</span> Vista general</a>
+      <a href="#topGrid"><span aria-hidden="true">≡</span> Muestras de calidad</a>
+      <a href="#cardGrafico"><span aria-hidden="true">↗</span> Tendencias de pH</a>
+      <a href="#cardPrecios"><span aria-hidden="true">$</span> Valorización</a>
+      <a href="#cardAlertas"><span aria-hidden="true">△</span> Centro de alertas</a>
+    </nav>
+    <div class="farm-note"><span class="farm-line" aria-hidden="true">⌁</span><strong>Calidad desde el origen.</strong><p>Cada muestra cuenta para una mejor producción.</p><span class="farm-tag">FUNDO SAN CARLOS · CHILE</span></div>
+    <div class="sidebar-bottom"><span class="avatar">SC</span><div><strong>Equipo San Carlos</strong><small>Control de producción</small></div></div>
+  </aside>
+  <main id="inicio">
   <header>
-    <div class="brand">FUNDO SAN CARLOS · <span>CONTROL DE CALIDAD DE LECHE</span></div>
+    <div class="breadcrumb">Mi fundo <span>/</span> <strong>Vista general</strong></div>
     <div class="controls">
       <div class="sensor-status" id="sensorStatus">
         <span class="dot-live"></span>
-        <span>Sensor en línea · Lectura automática (~5 min)</span>
+        <span>Simulador de sensores</span>
       </div>
-      <label style="font-size: 0.8rem; color: var(--muted); font-weight: 600;">VISTA ROL:</label>
-      <select id="rolSelect">
+      <label for="rolSelect" class="role-label">Vista de rol</label>
+      <select id="rolSelect" aria-label="Vista de demostración por rol">
         <option value="admin">Administrador</option>
         <option value="supervisor">Supervisor</option>
         <option value="operador">Operador</option>
       </select>
     </div>
   </header>
-
+  <section class="page-heading">
+    <div><div class="eyebrow">CONTROL DE CALIDAD</div><h1>Una mirada a tu producción<span>.</span></h1><p>Monitorea la calidad de tu leche y toma mejores decisiones.</p></div>
+    <a class="heading-action" href="#cardFormulario">+ Registrar muestra</a>
+  </section>
+  <section class="overview" aria-label="Resumen de las muestras consultadas">
+    <article class="summary-card"><div class="summary-label">Muestras registradas <span class="stat-icon" aria-hidden="true">▤</span></div><div class="summary-number" id="summaryCount">—</div><p>En el historial consultado</p></article>
+    <article class="summary-card"><div class="summary-label">pH promedio <span class="stat-icon" aria-hidden="true">◉</span></div><div class="summary-number" id="summaryPh">—</div><p>Referencia óptima: 6,6 – 6,9</p></article>
+    <article class="summary-card"><div class="summary-label">Muestras óptimas <span class="stat-icon" aria-hidden="true">✓</span></div><div class="summary-number" id="summaryQuality">—</div><p id="summaryQualityNote">Según evaluación de calidad</p></article>
+    <article class="summary-card accent-card"><div class="summary-label">Valorización estimada <span class="stat-icon" aria-hidden="true">$</span></div><div class="summary-number" id="summaryTotal">—</div><p>Suma de muestras · no es inventario</p></article>
+  </section>
+  <div id="feedback" role="status" aria-live="polite"></div>
   <div class="grid-top" id="topGrid">
     <!-- Formulario Manual -->
     <div class="card" id="cardFormulario" style="margin-bottom: 0;">
       <h2>Registrar Nueva Muestra</h2>
+      <p class="section-description">Ingresa los datos de tu control manual.</p>
       <form id="formMuestra">
         <div class="form-group">
-          <label>Lote / Estanque</label>
+          <label for="inputLote">Lote / Estanque</label>
           <select id="inputLote" required></select>
         </div>
         <div class="form-group">
-          <label>Valor de pH (0 - 14)</label>
+          <label for="inputPh">Valor de pH (0 - 14)</label>
           <input type="number" step="0.01" min="0" max="14" id="inputPh" placeholder="Ej: 6.75" required />
         </div>
         <div class="form-group">
-          <label>Temperatura (°C)</label>
+          <label for="inputTemp">Temperatura (°C)</label>
           <input type="number" step="0.1" id="inputTemp" placeholder="Ej: 4.2" required />
         </div>
         <div class="form-group">
-          <label>Volumen (Litros)</label>
+          <label for="inputVol">Volumen (Litros)</label>
           <input type="number" min="1" id="inputVol" placeholder="Ej: 1000" required />
         </div>
         <button type="submit" class="btn-primary" style="width: 100%;">Guardar Muestra</button>
@@ -274,7 +299,7 @@
         <table>
           <thead>
             <tr>
-              <th id="thCheck"><input type="checkbox" id="checkAll" /></th>
+              <th id="thCheck"><input type="checkbox" id="checkAll" aria-label="Seleccionar todas las muestras" /></th>
               <th>FECHA</th>
               <th>LOTE</th>
               <th>PH</th>
@@ -294,13 +319,13 @@
   <div class="card" id="cardGrafico">
     <h2>Tendencia de pH (Límite Crítico: 6.5)</h2>
     <div style="height: 280px;">
-      <canvas id="phChart"></canvas>
+      <canvas id="phChart" role="img" aria-label="Tendencia de pH de las últimas 15 muestras y límite crítico de 6,5"></canvas>
     </div>
   </div>
 
   <!-- Deductor de Precios -->
   <div class="card" id="cardPrecios">
-    <h2>Deductor de Precios (Última Muestra)</h2>
+    <h2>Valorización de la última muestra</h2>
     <div class="kpi-grid">
       <div class="kpi">
         <div class="kpi-label">Última Muestra · pH</div>
@@ -327,15 +352,23 @@
 
   <!-- Alertas MongoDB -->
   <div class="card" id="cardAlertas">
-    <h2>Alertas Críticas Registradas (MongoDB)</h2>
+    <h2>Centro de alertas de calidad</h2>
     <div id="listaAlertas">Sin alertas críticas.</div>
   </div>
-
+  <footer>San Carlos <span>Calidad que se mide. Confianza que se construye.</span><span>Prototipo · datos de sensores simulados</span></footer>
+  </main>
   <script>
     let chartInstance = null;
     let rolActual = 'admin';
 
     const formatoCLP = (n) => '$' + Number(n).toLocaleString('es-CL');
+    const feedback = (text) => { document.getElementById('feedback').textContent = text; };
+    const escapeHtml = (value) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    async function request(url, options) {
+      const response = await fetch(url, options);
+      if (!response.ok) throw new Error('No se pudo completar la operación. Intenta nuevamente.');
+      return response.json();
+    }
 
     function aplicarPermisosPorRol() {
       const cardForm = document.getElementById('cardFormulario');
@@ -383,16 +416,22 @@
     }
 
     async function cargarDatos() {
-      const resM = await fetch(`/api/muestras?rol=${rolActual}`);
-      const muestras = await resM.json();
-
+      try {
+      const muestras = await request(`/api/muestras?rol=${rolActual}`);
+      const optimas = muestras.filter(m => m.estado === 'ÓPTIMO').length;
+      document.getElementById('summaryCount').textContent = muestras.length;
+      document.getElementById('summaryPh').textContent = muestras.length ? (muestras.reduce((s,m) => s + m.valor_ph, 0) / muestras.length).toFixed(2) : '—';
+      document.getElementById('summaryQuality').textContent = muestras.length ? Math.round(optimas / muestras.length * 100) + '%' : '—';
+      document.getElementById('summaryQualityNote').textContent = `${optimas} de ${muestras.length} muestras en estado óptimo`;
+      document.getElementById('summaryTotal').textContent = formatoCLP(muestras.reduce((s,m) => s + m.total_estimado, 0));
       renderTabla(muestras);
       renderGrafico(muestras);
       renderPrecios(muestras[0]);
 
-      const resA = await fetch('/api/alertas');
-      const alertas = await resA.json();
+      const alertas = await request('/api/alertas');
       renderAlertas(alertas);
+      feedback('Actualizado a las ' + new Date().toLocaleTimeString('es-CL'));
+      } catch (err) { feedback(err.message); }
     }
 
     function programarSiguienteLectura() {
@@ -421,24 +460,25 @@
       tbody.innerHTML = muestras.map((m) => {
         const badgeClass = m.valor_ph < 6.5 ? 'badge-crit' : (m.valor_ph <= 6.6 ? 'badge-warn' : 'badge-ok');
         const checkTd = rolActual === 'admin'
-          ? `<td><input type="checkbox" class="row-check" value="${m._id}" /></td>`
+          ? `<td><input type="checkbox" class="row-check" value="${m._id}" aria-label="Seleccionar muestra" /></td>`
           : '';
         return `
           <tr>
             ${checkTd}
             <td>${new Date(m.fecha).toLocaleString('es-CL')}</td>
-            <td>${m.lote}</td>
+            <td>${escapeHtml(m.lote)}</td>
             <td><strong>${m.valor_ph.toFixed(2)}</strong></td>
             <td>${m.temperatura.toFixed(1)}</td>
             <td>${m.volumen_litros}</td>
             <td>${m.origen === 'sensor_mock' ? 'Sensor pH' : 'Manual'}</td>
-            <td><span class="badge ${badgeClass}">${m.estado}</span></td>
+            <td><span class="badge ${badgeClass}">${escapeHtml(m.estado)}</span></td>
           </tr>
         `;
       }).join('');
     }
 
     function renderGrafico(muestras) {
+      if (typeof Chart === 'undefined') return;
       const ctx = document.getElementById('phChart').getContext('2d');
       if (chartInstance) chartInstance.destroy();
 
@@ -455,8 +495,8 @@
             {
               label: 'pH medido',
               data: valores,
-              borderColor: '#0284c7',
-              backgroundColor: 'rgba(2, 132, 199, 0.12)',
+              borderColor: '#267361',
+              backgroundColor: 'rgba(38, 115, 97, 0.08)',
               fill: true,
               tension: 0.35,
               pointRadius: 4
@@ -475,7 +515,7 @@
           responsive: true,
           maintainAspectRatio: false,
           scales: {
-            y: { min: 5.8, max: 7.2, grid: { color: '#e2e8f0' }, ticks: { color: '#475569' } },
+            y: { min: Math.min(5.8, ...valores.map(v => v - 0.2)), max: Math.max(7.2, ...valores.map(v => v + 0.2)), grid: { color: '#e2e8f0' }, ticks: { color: '#475569' } },
             x: { grid: { color: '#e2e8f0' }, ticks: { color: '#475569' } }
           },
           plugins: {
@@ -486,7 +526,10 @@
     }
 
     function renderPrecios(ultima) {
-      if (!ultima) return;
+      if (!ultima) {
+        ['kpiPh', 'kpiFecha', 'kpiPrecio', 'kpiTramo', 'kpiVol', 'kpiLote', 'kpiTotal'].forEach(id => document.getElementById(id).textContent = '—');
+        return;
+      }
       document.getElementById('kpiPh').textContent = ultima.valor_ph.toFixed(2);
       document.getElementById('kpiFecha').textContent = new Date(ultima.fecha).toLocaleString('es-CL');
       document.getElementById('kpiPrecio').textContent = formatoCLP(ultima.precio_litro);
@@ -504,7 +547,7 @@
       }
       cont.innerHTML = alertas.map(a => `
         <div class="alert-item">
-          <strong>${new Date(a.fecha).toLocaleTimeString('es-CL')}</strong> — ${a.mensaje}
+          <strong>${new Date(a.fecha).toLocaleTimeString('es-CL')}</strong> — ${escapeHtml(a.mensaje)}
         </div>
       `).join('');
     }
@@ -524,6 +567,9 @@
         volumen_litros: document.getElementById('inputVol').value,
         registrado_por: rolActual === 'operador' ? 'operador' : 'admin'
       };
+      const button = e.target.querySelector('button');
+      button.disabled = true;
+      try {
       const res = await fetch('/api/muestras', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -536,6 +582,8 @@
         const err = await res.json();
         alert(err.error || 'Error al guardar');
       }
+      } catch (err) { feedback('No se pudo guardar la muestra. Revisa la conexión.'); }
+      finally { button.disabled = false; }
     });
 
     document.getElementById('btnRefrescar').addEventListener('click', cargarDatos);
@@ -547,18 +595,20 @@
     document.getElementById('btnEliminar').addEventListener('click', async () => {
       const ids = [...document.querySelectorAll('.row-check:checked')].map(c => c.value);
       if (!ids.length) return alert('Selecciona al menos una muestra.');
-      await fetch('/api/muestras', {
+      try {
+      await request('/api/muestras', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids })
       });
       document.getElementById('checkAll').checked = false;
       cargarDatos();
+      } catch (err) { feedback(err.message); }
     });
 
     // Inicio
     aplicarPermisosPorRol();
-    cargarLotes().then(cargarDatos);
+    cargarLotes().then(cargarDatos).catch(() => feedback('No se pudieron cargar los lotes. Actualiza la página para reintentar.'));
     programarSiguienteLectura();
   </script>
 </body>
