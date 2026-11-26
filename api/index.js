@@ -4,47 +4,93 @@ const path = require('path');
 const mongoose = require('mongoose');
 
 const app = express();
+const PORT = process.env.PORT || 3001;
+
 app.use(cors());
 app.use(express.json());
-
-// Servir frontend desde public/
-const publicDir = path.join(process.cwd(), 'public');
-app.use(express.static(publicDir));
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // ==========================================
-// 1. CONEXIÓN A MONGODB ATLAS (VERCEL)
+// 1. CONFIGURACIÓN DE SENSORES Y UMBRALES
 // ==========================================
-let cached = global.mongoose;
-if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null };
-}
-
-async function conectarDB() {
-  if (cached.conn) return cached.conn;
-
-  if (!process.env.MONGODB_URI) {
-    throw new Error('Falta la variable de entorno MONGODB_URI en Vercel.');
-  }
-
-  if (!cached.promise) {
-    cached.promise = mongoose.connect(process.env.MONGODB_URI, {
-      bufferCommands: false,
-      serverSelectionTimeoutMS: 5000
-    });
-  }
-
-  try {
-    cached.conn = await cached.promise;
-  } catch (err) {
-    cached.promise = null;
-    throw err;
-  }
-  return cached.conn;
-}
+const LOTES = ['ESTANQUE-A', 'ESTANQUE-B', 'CAMION-01'];
+const TIPOS_SENSOR = ['pH', 'temperatura', 'RCS', 'UFC'];
+const TIPOS_TIEMPO_REAL = ['pH', 'temperatura'];
+const TIPOS_LABORATORIO = ['RCS', 'UFC'];
+const UNIDADES = {
+  pH: 'pH',
+  temperatura: '°C',
+  RCS: 'cel/mL',
+  UFC: 'UFC/mL'
+};
+const VOLUMENES_POR_LOTE = {
+  'ESTANQUE-A': 1000,
+  'ESTANQUE-B': 750,
+  'CAMION-01': 1200
+};
+const UMBRALES = {
+  phCritico: 6.5,
+  phMastitis: 6.9,
+  rcs: 200000,
+  ufc: 100000,
+  temperatura: 6
+};
 
 // ==========================================
-// 2. MODELOS MONGODB (lotes, muestras, alertas)
+// 2. MODELOS MONGOOSE
 // ==========================================
+const sensorSchema = new mongoose.Schema({
+  sensorId: { type: String, required: true, unique: true },
+  tipo: { type: String, required: true, enum: TIPOS_SENSOR },
+  ubicacion: { type: String, required: true, enum: LOTES },
+  activo: { type: Boolean, default: true }
+});
+
+const lecturaSchema = new mongoose.Schema({
+  sensorId: { type: String, required: true, index: true },
+  tipo: { type: String, required: true, enum: TIPOS_SENSOR },
+  valor: { type: Number, required: true },
+  unidad: { type: String, required: true },
+  fecha: { type: Date, default: Date.now, index: true }
+});
+
+const muestraSchema = new mongoose.Schema({
+  lote: { type: String, required: true, enum: LOTES, default: 'ESTANQUE-A' },
+  ph: { type: Number, required: true, min: 0, max: 14 },
+  temperatura: { type: Number, required: true },
+  rcs: { type: Number, default: 0, min: 0 },
+  ufc: { type: Number, default: 0, min: 0 },
+  estado: { type: String, required: true },
+  precio_litro: { type: Number, required: true },
+  total_estimado: { type: Number, required: true },
+  fecha: { type: Date, default: Date.now, index: true },
+  // Campos conservados para no romper el frontend actual.
+  volumen_litros: { type: Number, default: 1000, min: 1 },
+  origen: { type: String, enum: ['manual', 'sensor_mock'], default: 'sensor_mock' },
+  registrado_por: { type: String, default: 'sensor_esp8266_mock' }
+}, { toJSON: { virtuals: true }, toObject: { virtuals: true } });
+
+// El frontend actual lee `valor_ph`; se expone como virtual del campo `ph`.
+muestraSchema.virtual('valor_ph').get(function () {
+  return this.ph;
+});
+
+const alertaSchema = new mongoose.Schema({
+  muestra_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Muestra', required: true },
+  tipo: { type: String, required: true },
+  mensaje: { type: String, required: true },
+  severidad: {
+    type: String,
+    required: true,
+    enum: ['info', 'media', 'alta', 'critica'],
+    default: 'media'
+  },
+  fecha: { type: Date, default: Date.now, index: true },
+  lote: { type: String },
+  valor_observado: { type: Number },
+  umbral: { type: Number }
+});
+
 const loteSchema = new mongoose.Schema({
   codigo: { type: String, required: true, unique: true },
   descripcion: { type: String, required: true },
@@ -53,79 +99,245 @@ const loteSchema = new mongoose.Schema({
   fecha_creacion: { type: Date, default: Date.now }
 });
 
-const muestraSchema = new mongoose.Schema({
-  lote: { type: String, required: true },
-  valor_ph: { type: Number, required: true, min: 0, max: 14 },
-  temperatura: { type: Number, required: true },
-  volumen_litros: { type: Number, required: true, min: 1 },
-  estado: { type: String, required: true },
-  precio_litro: { type: Number, required: true },
-  total_estimado: { type: Number, required: true },
-  origen: { type: String, enum: ['manual', 'sensor_mock'], default: 'manual' },
-  registrado_por: { type: String, default: 'operador' },
-  fecha: { type: Date, default: Date.now }
-});
-
-const alertaSchema = new mongoose.Schema({
-  muestra_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Muestra', required: true },
-  lote: { type: String, required: true },
-  valor_observado: { type: Number, required: true },
-  umbral: { type: Number, default: 6.5 },
-  mensaje: { type: String, required: true },
-  fecha: { type: Date, default: Date.now }
-});
-
+const Sensor = mongoose.models.Sensor || mongoose.model('Sensor', sensorSchema);
 const Lote = mongoose.models.Lote || mongoose.model('Lote', loteSchema);
+const Lectura = mongoose.models.Lectura || mongoose.model('Lectura', lecturaSchema);
 const Muestra = mongoose.models.Muestra || mongoose.model('Muestra', muestraSchema);
 const Alerta = mongoose.models.Alerta || mongoose.model('Alerta', alertaSchema);
 
 // ==========================================
-// 3. LÓGICA DE NEGOCIO Y SEMILLA INICIAL
+// 3. LÓGICA DE CALIDAD
 // ==========================================
-function evaluarCalidad(ph, volumen) {
+function evaluarCalidad(ph, temperatura, rcs, ufc) {
+  const phNum = Number(ph);
+  const tempNum = Number(temperatura);
+  const rcsNum = Number(rcs || 0);
+  const ufcNum = Number(ufc || 0);
+  const alertas = [];
+
   let estado = 'ÓPTIMO';
   let precio_litro = 450;
 
-  if (ph < 6.5) {
+  if (phNum < UMBRALES.phCritico) {
     estado = 'CRÍTICO (CORTADA)';
     precio_litro = 0;
-  } else if (ph <= 6.6) {
+    alertas.push({
+      tipo: 'ph_critico',
+      mensaje: `pH ${phNum.toFixed(2)} por debajo de 6.5. Leche cortada, valorizada a $0.`,
+      severidad: 'critica',
+      valor_observado: phNum,
+      umbral: UMBRALES.phCritico
+    });
+  } else if (phNum <= 6.6) {
     estado = 'ATENCIÓN';
     precio_litro = 400;
-  }
-
-  return {
-    estado,
-    precio_litro,
-    total_estimado: Math.round(precio_litro * volumen)
-  };
-}
-
-async function guardarMuestraYAlerta(datos) {
-  const evaluacion = evaluarCalidad(datos.valor_ph, datos.volumen_litros);
-
-  const nuevaMuestra = await Muestra.create({
-    ...datos,
-    ...evaluacion
-  });
-
-  if (nuevaMuestra.valor_ph < 6.5) {
-    await Alerta.create({
-      muestra_id: nuevaMuestra._id,
-      lote: nuevaMuestra.lote,
-      valor_observado: nuevaMuestra.valor_ph,
-      umbral: 6.5,
-      mensaje: `Acidez crítica en ${nuevaMuestra.lote}: pH ${nuevaMuestra.valor_ph} (< 6.5). Lote valorizado en $0.`,
-      fecha: nuevaMuestra.fecha
+  } else if (phNum > UMBRALES.phMastitis) {
+    estado = 'SOSPECHA DE MASTITIS';
+    alertas.push({
+      tipo: 'sospecha_mastitis',
+      mensaje: `pH ${phNum.toFixed(2)} por encima de 6.9. Sospecha de mastitis.`,
+      severidad: 'alta',
+      valor_observado: phNum,
+      umbral: UMBRALES.phMastitis
     });
   }
 
-  return nuevaMuestra;
+  if (rcsNum > UMBRALES.rcs) {
+    alertas.push({
+      tipo: 'alerta_sanitaria',
+      mensaje: `RCS ${Math.round(rcsNum).toLocaleString('es-CL')} cel/mL > 200.000. Alerta sanitaria (mastitis).`,
+      severidad: 'alta',
+      valor_observado: rcsNum,
+      umbral: UMBRALES.rcs
+    });
+    if (estado === 'ÓPTIMO') estado = 'ALERTA SANITARIA';
+  }
+
+  if (ufcNum > UMBRALES.ufc) {
+    alertas.push({
+      tipo: 'alerta_higiene',
+      mensaje: `UFC ${Math.round(ufcNum).toLocaleString('es-CL')} UFC/mL > 100.000. Revisar ordeño y enfriamiento.`,
+      severidad: 'media',
+      valor_observado: ufcNum,
+      umbral: UMBRALES.ufc
+    });
+    if (estado === 'ÓPTIMO') estado = 'ALERTA DE HIGIENE';
+  }
+
+  if (tempNum > UMBRALES.temperatura) {
+    alertas.push({
+      tipo: 'riesgo_acidificacion',
+      mensaje: `Temperatura ${tempNum.toFixed(1)} °C > 6 °C. Riesgo de acidificación de la leche.`,
+      severidad: 'media',
+      valor_observado: tempNum,
+      umbral: UMBRALES.temperatura
+    });
+    if (estado === 'ÓPTIMO') estado = 'RIESGO DE ACIDIFICACIÓN';
+  }
+
+  return { estado, precio_litro, alertas };
 }
 
+// ==========================================
+// 4. SIMULADOR DE MÚLTIPLES SENSORES
+// ==========================================
+function generarValor(tipo) {
+  const r = Math.random();
+
+  if (tipo === 'pH') {
+    if (r < 0.55) return +(6.65 + Math.random() * 0.27).toFixed(2);
+    if (r < 0.78) return +(6.50 + Math.random() * 0.10).toFixed(2);
+    return +(5.95 + Math.random() * 0.50).toFixed(2);
+  }
+  if (tipo === 'temperatura') {
+    if (r < 0.55) return +(3.2 + Math.random() * 2.0).toFixed(1);
+    if (r < 0.78) return +(5.2 + Math.random() * 1.8).toFixed(1);
+    return +(7.0 + Math.random() * 3.5).toFixed(1);
+  }
+  if (tipo === 'RCS') {
+    return r < 0.8
+      ? Math.round(60000 + Math.random() * 120000)
+      : Math.round(210000 + Math.random() * 140000);
+  }
+  if (tipo === 'UFC') {
+    return r < 0.8
+      ? Math.round(10000 + Math.random() * 70000)
+      : Math.round(110000 + Math.random() * 140000);
+  }
+  throw new Error(`Tipo de sensor desconocido: ${tipo}`);
+}
+
+async function asegurarSensores() {
+  const operaciones = [];
+  for (const lote of LOTES) {
+    for (const tipo of TIPOS_SENSOR) {
+      const sensorId = `${tipo.toUpperCase()}-${lote}`;
+      operaciones.push({
+        updateOne: {
+          filter: { sensorId },
+          update: { $setOnInsert: { sensorId, tipo, ubicacion: lote, activo: true } },
+          upsert: true
+        }
+      });
+    }
+  }
+  await Sensor.bulkWrite(operaciones);
+  return Sensor.find().sort({ sensorId: 1 });
+}
+
+async function registrarLecturas(tipos) {
+  const sensoresActivos = await Sensor.find({ activo: true });
+  const sensoresObjetivo = sensoresActivos.filter((s) => tipos.includes(s.tipo));
+  if (!sensoresObjetivo.length) return { lecturas: [], muestras: [], alertas: [] };
+
+  const ahora = new Date();
+  const lecturasNuevas = await Lectura.create(sensoresObjetivo.map((sensor) => ({
+    sensorId: sensor.sensorId,
+    tipo: sensor.tipo,
+    valor: generarValor(sensor.tipo),
+    unidad: UNIDADES[sensor.tipo],
+    fecha: ahora
+  })));
+
+  const ultimasPorSensor = new Map();
+  for (const sensor of sensoresActivos) {
+    const ultima = await Lectura.findOne({ sensorId: sensor.sensorId }).sort({ fecha: -1 });
+    if (ultima) ultimasPorSensor.set(sensor.sensorId, ultima);
+  }
+
+  const muestras = [];
+  const alertas = [];
+
+  for (const lote of LOTES) {
+    const valorDe = (tipo) => {
+      const sensor = sensoresActivos.find((s) => s.ubicacion === lote && s.tipo === tipo);
+      return sensor && ultimasPorSensor.has(sensor.sensorId)
+        ? ultimasPorSensor.get(sensor.sensorId).valor
+        : null;
+    };
+
+    const ph = valorDe('pH');
+    const temperatura = valorDe('temperatura');
+    if (ph === null || temperatura === null) continue;
+
+    const rcs = valorDe('RCS');
+    const ufc = valorDe('UFC');
+    const volumen_litros = VOLUMENES_POR_LOTE[lote];
+    const evaluacion = evaluarCalidad(ph, temperatura, rcs, ufc);
+
+    const muestra = await Muestra.create({
+      lote,
+      ph,
+      temperatura,
+      rcs: rcs === null ? 0 : rcs,
+      ufc: ufc === null ? 0 : ufc,
+      estado: evaluacion.estado,
+      precio_litro: evaluacion.precio_litro,
+      total_estimado: Math.round(evaluacion.precio_litro * volumen_litros),
+      volumen_litros,
+      origen: 'sensor_mock',
+      registrado_por: 'sensor_esp8266_mock',
+      fecha: ahora
+    });
+    muestras.push(muestra);
+
+    for (const alerta of evaluacion.alertas) {
+      alertas.push(await Alerta.create({
+        ...alerta,
+        muestra_id: muestra._id,
+        lote,
+        fecha: ahora
+      }));
+    }
+  }
+
+  return { lecturas: lecturasNuevas, muestras, alertas };
+}
+
+let simulacionEnCurso = false;
+let intervalosSimulacion = [];
+let simulacionIniciada = false;
+
+function iniciarSimulacion() {
+  if (simulacionIniciada) return;
+  simulacionIniciada = true;
+
+  const crearIntervalo = (tipos, etiqueta, periodo) => {
+    const intervalo = setInterval(async () => {
+      if (simulacionEnCurso || mongoose.connection.readyState !== 1) return;
+      simulacionEnCurso = true;
+      try {
+        await registrarLecturas(tipos);
+      } catch (err) {
+        console.error(`Error en simulación ${etiqueta}:`, err.message);
+      } finally {
+        simulacionEnCurso = false;
+      }
+    }, periodo);
+    intervalosSimulacion.push(intervalo);
+  };
+
+  crearIntervalo(TIPOS_TIEMPO_REAL, 'de sensores (10s)', 10000);
+  crearIntervalo(TIPOS_LABORATORIO, 'de laboratorio (60s)', 60000);
+  console.log('Simulador iniciado: pH/temperatura cada 10s, RCS/UFC cada 60s.');
+}
+
+function detenerSimulacion() {
+  intervalosSimulacion.forEach(clearInterval);
+  intervalosSimulacion = [];
+  simulacionIniciada = false;
+}
+
+// ==========================================
+// 5. CONEXIÓN A MONGODB (MEMORIA EN DEV)
+// ==========================================
+let mongoServer = null;
+let conexionEnCurso = null;
+
 async function asegurarDatosIniciales() {
-  const totalLotes = await Lote.countDocuments();
-  if (totalLotes === 0) {
+  const sensores = await asegurarSensores();
+
+  if (await Lote.countDocuments() === 0) {
     await Lote.insertMany([
       { codigo: 'ESTANQUE-A', descripcion: 'Estanque de frío principal', capacidad_litros: 2000 },
       { codigo: 'ESTANQUE-B', descripcion: 'Estanque de frío secundario', capacidad_litros: 1500 },
@@ -133,159 +345,298 @@ async function asegurarDatosIniciales() {
     ]);
   }
 
-  const totalMuestras = await Muestra.countDocuments();
-  if (totalMuestras === 0) {
-    const ahora = Date.now();
-    const base = [
-      { lote: 'ESTANQUE-A', valor_ph: 6.78, temperatura: 4.1, volumen_litros: 1000, offsetMin: 30 },
-      { lote: 'ESTANQUE-A', valor_ph: 6.72, temperatura: 4.3, volumen_litros: 1000, offsetMin: 25 },
-      { lote: 'ESTANQUE-B', valor_ph: 6.55, temperatura: 5.8, volumen_litros: 750, offsetMin: 20 },
-      { lote: 'ESTANQUE-B', valor_ph: 6.24, temperatura: 8.2, volumen_litros: 500, offsetMin: 15 },
-      { lote: 'CAMION-01', valor_ph: 6.84, temperatura: 3.8, volumen_litros: 1200, offsetMin: 10 },
-      { lote: 'ESTANQUE-A', valor_ph: 6.81, temperatura: 4.0, volumen_litros: 1000, offsetMin: 5 }
-    ];
+  const base = [
+    { lote: 'ESTANQUE-A', ph: 6.78, temperatura: 4.1, rcs: 120000, ufc: 25000, offsetMin: 30 },
+    { lote: 'ESTANQUE-A', ph: 6.72, temperatura: 4.3, rcs: 95000, ufc: 18000, offsetMin: 25 },
+    { lote: 'ESTANQUE-B', ph: 6.55, temperatura: 5.8, rcs: 150000, ufc: 45000, offsetMin: 20 },
+    { lote: 'ESTANQUE-B', ph: 6.24, temperatura: 8.2, rcs: 210000, ufc: 120000, offsetMin: 15 },
+    { lote: 'CAMION-01', ph: 6.84, temperatura: 3.8, rcs: 80000, ufc: 15000, offsetMin: 10 },
+    { lote: 'ESTANQUE-A', ph: 6.92, temperatura: 6.4, rcs: 90000, ufc: 30000, offsetMin: 5 }
+  ];
 
-    for (const m of base) {
-      await guardarMuestraYAlerta({
-        lote: m.lote,
-        valor_ph: m.valor_ph,
-        temperatura: m.temperatura,
-        volumen_litros: m.volumen_litros,
+  if (await Muestra.countDocuments() === 0) {
+    const ahora = Date.now();
+    for (const item of base) {
+      const volumen_litros = VOLUMENES_POR_LOTE[item.lote];
+      const evaluacion = evaluarCalidad(item.ph, item.temperatura, item.rcs, item.ufc);
+      const fecha = new Date(ahora - item.offsetMin * 60000);
+
+      const muestra = await Muestra.create({
+        lote: item.lote,
+        ph: item.ph,
+        temperatura: item.temperatura,
+        rcs: item.rcs,
+        ufc: item.ufc,
+        estado: evaluacion.estado,
+        precio_litro: evaluacion.precio_litro,
+        total_estimado: Math.round(evaluacion.precio_litro * volumen_litros),
+        volumen_litros,
         origen: 'sensor_mock',
         registrado_por: 'sensor_esp8266_mock',
-        fecha: new Date(ahora - m.offsetMin * 60000)
+        fecha
       });
+
+      for (const alerta of evaluacion.alertas) {
+        await Alerta.create({ ...alerta, muestra_id: muestra._id, lote: item.lote, fecha });
+      }
     }
   }
-}
 
-async function generarDatosSimulados() {
-  const lotesDB = await Lote.find({ activo: true });
-  const codigos = lotesDB.length ? lotesDB.map(l => l.codigo) : ['ESTANQUE-A', 'ESTANQUE-B', 'CAMION-01'];
-  const volumenes = [500, 750, 1000, 1200, 1500];
-  const r = Math.random();
-
-  let valor_ph, temperatura;
-  if (r < 0.55) {
-    valor_ph = +(6.65 + Math.random() * 0.27).toFixed(2);
-    temperatura = +(3.2 + Math.random() * 2.0).toFixed(1);
-  } else if (r < 0.78) {
-    valor_ph = +(6.50 + Math.random() * 0.10).toFixed(2);
-    temperatura = +(5.2 + Math.random() * 1.8).toFixed(1);
-  } else {
-    valor_ph = +(5.95 + Math.random() * 0.50).toFixed(2);
-    temperatura = +(7.0 + Math.random() * 3.5).toFixed(1);
+  if (await Lectura.countDocuments() === 0) {
+    const ahora = new Date();
+    const porLote = new Map();
+    for (const item of base) {
+      if (!porLote.has(item.lote)) porLote.set(item.lote, item);
+    }
+    await Lectura.create(sensores.map((sensor) => {
+      const referencia = porLote.get(sensor.ubicacion) || base[0];
+      const valor = sensor.tipo === 'pH' ? referencia.ph
+        : sensor.tipo === 'temperatura' ? referencia.temperatura
+          : sensor.tipo === 'RCS' ? referencia.rcs
+            : referencia.ufc;
+      return {
+        sensorId: sensor.sensorId,
+        tipo: sensor.tipo,
+        valor,
+        unidad: UNIDADES[sensor.tipo],
+        fecha: ahora
+      };
+    }));
   }
+}
 
-  return {
-    lote: codigos[Math.floor(Math.random() * codigos.length)],
-    valor_ph,
-    temperatura,
-    volumen_litros: volumenes[Math.floor(Math.random() * volumenes.length)],
-    origen: 'sensor_mock',
-    registrado_por: 'sensor_esp8266_mock'
-  };
+async function conectarDB() {
+  if (mongoose.connection.readyState === 1) return;
+  if (conexionEnCurso) return conexionEnCurso;
+
+  conexionEnCurso = (async () => {
+    if (process.env.MONGODB_URI) {
+      await mongoose.connect(process.env.MONGODB_URI);
+      console.log('MongoDB conectado mediante MONGODB_URI (Atlas u otra instancia).');
+    } else if (process.env.VERCEL) {
+      throw new Error('Falta la variable de entorno MONGODB_URI en Vercel.');
+    } else {
+      const { MongoMemoryServer } = require('mongodb-memory-server');
+      mongoServer = await MongoMemoryServer.create();
+      const uri = mongoServer.getUri();
+      await mongoose.connect(uri);
+      console.log(`MongoDB en memoria iniciado en ${uri}`);
+    }
+
+    await asegurarDatosIniciales();
+    iniciarSimulacion();
+  })();
+
+  try {
+    await conexionEnCurso;
+  } catch (err) {
+    conexionEnCurso = null;
+    throw err;
+  }
 }
 
 // ==========================================
-// 4. RUTAS API REST (SIN JWT)
+// 6. RUTAS API REST
 // ==========================================
-app.get('/api/lotes', async (req, res) => {
+app.use('/api', async (req, res, next) => {
   try {
     await conectarDB();
-    await asegurarDatosIniciales();
-    const lotes = await Lote.find({ activo: true }).sort({ codigo: 1 });
-    res.json(lotes);
+    next();
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    next(err);
   }
 });
 
-app.get('/api/muestras', async (req, res) => {
+app.get('/api/lotes', async (req, res, next) => {
   try {
-    await conectarDB();
-    await asegurarDatosIniciales();
-    const { rol } = req.query;
-    const filtro = rol === 'operador' ? { registrado_por: 'operador' } : {};
+    res.json(await Lote.find({ activo: true }).sort({ codigo: 1 }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/sensores', async (req, res, next) => {
+  try {
+    res.json(await Sensor.find().sort({ sensorId: 1 }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/lecturas', async (req, res, next) => {
+  try {
+    const [sensores, lecturas] = await Promise.all([
+      Sensor.find(),
+      Lectura.find().sort({ fecha: -1 }).limit(1000)
+    ]);
+    const sensoresPorId = new Map(sensores.map((s) => [s.sensorId, s]));
+    const vistos = new Set();
+    const ultimas = [];
+
+    for (const lectura of lecturas) {
+      if (vistos.has(lectura.sensorId)) continue;
+      vistos.add(lectura.sensorId);
+      const sensor = sensoresPorId.get(lectura.sensorId);
+      ultimas.push({
+        sensorId: lectura.sensorId,
+        tipo: lectura.tipo,
+        ubicacion: sensor ? sensor.ubicacion : null,
+        valor: lectura.valor,
+        unidad: lectura.unidad,
+        fecha: lectura.fecha
+      });
+    }
+
+    ultimas.sort((a, b) => a.sensorId.localeCompare(b.sensorId));
+    res.json(ultimas);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/simular', async (req, res, next) => {
+  try {
+    const resultado = await registrarLecturas(TIPOS_SENSOR);
+    res.status(201).json({
+      lecturas: resultado.lecturas.length,
+      muestras: resultado.muestras,
+      alertas: resultado.alertas
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/muestras', async (req, res, next) => {
+  try {
+    const filtro = req.query.rol === 'operador' ? { registrado_por: 'operador' } : {};
     const muestras = await Muestra.find(filtro).sort({ fecha: -1 }).limit(100);
     res.json(muestras);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    next(err);
   }
 });
 
-app.post('/api/muestras', async (req, res) => {
+app.get('/api/alertas', async (req, res, next) => {
   try {
-    await conectarDB();
-    const { lote, valor_ph, temperatura, volumen_litros, registrado_por } = req.body;
-    const phNum = Number(valor_ph);
+    const alertas = await Alerta.find().sort({ fecha: -1 }).limit(10);
+    res.json(alertas);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Rutas conservadas para que el frontend actual siga funcionando.
+app.post('/api/muestras', async (req, res, next) => {
+  try {
+    const {
+      lote = 'ESTANQUE-A',
+      valor_ph,
+      ph,
+      temperatura,
+      rcs = 0,
+      ufc = 0,
+      volumen_litros = VOLUMENES_POR_LOTE[lote] || 1000,
+      registrado_por = 'operador'
+    } = req.body;
+
+    const phNum = Number(ph === undefined ? valor_ph : ph);
     const tempNum = Number(temperatura);
     const volNum = Number(volumen_litros);
+    const rcsNum = Number(rcs);
+    const ufcNum = Number(ufc);
 
-    if (isNaN(phNum) || phNum < 0 || phNum > 14) {
+    if (!Number.isFinite(phNum) || phNum < 0 || phNum > 14) {
       return res.status(400).json({ error: 'El pH debe ser un número entre 0 y 14.' });
     }
-    if (isNaN(volNum) || volNum <= 0) {
-      return res.status(400).json({ error: 'El volumen debe ser mayor a 0.' });
+    if (!LOTES.includes(lote)) {
+      return res.status(400).json({ error: 'Lote no válido.' });
     }
-    if (isNaN(tempNum)) {
+    if (!Number.isFinite(tempNum)) {
       return res.status(400).json({ error: 'La temperatura debe ser un valor numérico.' });
     }
+    if (!Number.isFinite(volNum) || volNum <= 0) {
+      return res.status(400).json({ error: 'El volumen debe ser mayor a 0.' });
+    }
+    if (!Number.isFinite(rcsNum) || rcsNum < 0 || !Number.isFinite(ufcNum) || ufcNum < 0) {
+      return res.status(400).json({ error: 'RCS y UFC deben ser números mayores o iguales a 0.' });
+    }
 
-    const creada = await guardarMuestraYAlerta({
-      lote: lote || 'ESTANQUE-A',
-      valor_ph: +phNum.toFixed(2),
+    const evaluacion = evaluarCalidad(phNum, tempNum, rcsNum, ufcNum);
+    const ahora = new Date();
+    const muestra = await Muestra.create({
+      lote,
+      ph: +phNum.toFixed(2),
       temperatura: +tempNum.toFixed(1),
+      rcs: rcsNum,
+      ufc: ufcNum,
+      estado: evaluacion.estado,
+      precio_litro: evaluacion.precio_litro,
+      total_estimado: Math.round(evaluacion.precio_litro * volNum),
       volumen_litros: volNum,
       origen: 'manual',
-      registrado_por: registrado_por || 'operador'
+      registrado_por,
+      fecha: ahora
     });
 
-    res.status(201).json(creada);
+    for (const alerta of evaluacion.alertas) {
+      await Alerta.create({ ...alerta, muestra_id: muestra._id, lote, fecha: ahora });
+    }
+
+    res.status(201).json(muestra);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    next(err);
   }
 });
 
-app.post('/api/simular', async (req, res) => {
+app.delete('/api/muestras', async (req, res, next) => {
   try {
-    await conectarDB();
-    const datos = await generarDatosSimulados();
-    const creada = await guardarMuestraYAlerta(datos);
-    res.status(201).json(creada);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.delete('/api/muestras', async (req, res) => {
-  try {
-    await conectarDB();
     const { ids } = req.body;
     if (!Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({ error: 'Debes enviar un arreglo de IDs.' });
     }
-    await Muestra.deleteMany({ _id: { $in: ids } });
-    await Alerta.deleteMany({ muestra_id: { $in: ids } });
-    res.json({ eliminados: ids.length });
+    const idsValidos = ids.filter((id) => mongoose.Types.ObjectId.isValid(id));
+    await Muestra.deleteMany({ _id: { $in: idsValidos } });
+    await Alerta.deleteMany({ muestra_id: { $in: idsValidos } });
+    res.json({ eliminados: idsValidos.length });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    next(err);
   }
 });
 
-app.get('/api/alertas', async (req, res) => {
-  try {
-    await conectarDB();
-    const alertas = await Alerta.find().sort({ fecha: -1 }).limit(10);
-    res.json(alertas);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (err.name === 'ValidationError' || err.name === 'CastError') {
+    return res.status(400).json({ error: err.message });
   }
+  res.status(500).json({ error: 'Error interno del servidor.' });
 });
 
-// Ruta principal -> sirve el dashboard HTML
-app.get('/', (req, res) => {
-  res.sendFile(path.join(publicDir, 'index.html'));
-});
+// ==========================================
+// 7. ARRANQUE
+// ==========================================
+if (require.main === module) {
+  conectarDB()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Prototipo Fundo San Carlos activo en http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Error al iniciar el servidor:', err);
+      process.exit(1);
+    });
+
+  process.on('SIGINT', async () => {
+    detenerSimulacion();
+    await mongoose.disconnect();
+    if (mongoServer) await mongoServer.stop();
+    process.exit(0);
+  });
+}
 
 module.exports = app;
+module.exports.evaluarCalidad = evaluarCalidad;
+module.exports.iniciarSimulacion = iniciarSimulacion;
+module.exports.detenerSimulacion = detenerSimulacion;
+module.exports.conectarDB = conectarDB;
