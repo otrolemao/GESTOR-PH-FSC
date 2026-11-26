@@ -102,8 +102,13 @@ const alertaSchema = new mongoose.Schema({
   umbral: { type: Number },
   destinatario: { type: String, enum: ['SUPERVISOR', 'ADMIN'], default: 'SUPERVISOR' },
   enviada_al_admin: { type: Boolean, default: false },
+  enviada_por: { type: String },
   resuelta: { type: Boolean, default: false },
-  accion: { type: String, enum: ACCIONES_ALERTA }
+  accion: { type: String, enum: ACCIONES_ALERTA },
+  detalle: { type: String },
+  registrado_por: { type: String },
+  valor_ph: { type: Number },
+  temperatura: { type: Number }
 });
 
 const loteSchema = new mongoose.Schema({
@@ -115,11 +120,21 @@ const loteSchema = new mongoose.Schema({
   fecha_creacion: { type: Date, default: Date.now }
 });
 
+const configSchema = new mongoose.Schema({
+  clave: { type: String, required: true, unique: true, default: 'umbrales' },
+  phCritico: { type: Number, required: true },
+  phMastitis: { type: Number, required: true },
+  rcs: { type: Number, required: true },
+  ufc: { type: Number, required: true },
+  temperatura: { type: Number, required: true }
+});
+
 const Sensor = mongoose.models.Sensor || mongoose.model('Sensor', sensorSchema);
 const Lote = mongoose.models.Lote || mongoose.model('Lote', loteSchema);
 const Lectura = mongoose.models.Lectura || mongoose.model('Lectura', lecturaSchema);
 const Muestra = mongoose.models.Muestra || mongoose.model('Muestra', muestraSchema);
 const Alerta = mongoose.models.Alerta || mongoose.model('Alerta', alertaSchema);
+const Config = mongoose.models.Config || mongoose.model('Config', configSchema);
 
 // ==========================================
 // 3. LÓGICA DE CALIDAD
@@ -190,6 +205,38 @@ function evaluarCalidad(ph, temperatura, rcs, ufc) {
   }
 
   return { estado, precio_litro, alertas };
+}
+
+async function crearAlertasParaMuestra(muestra, evaluacion) {
+  const creadas = [];
+  for (const alerta of evaluacion.alertas) {
+    creadas.push(await Alerta.create({
+      ...alerta,
+      muestra_id: muestra._id,
+      lote: muestra.lote,
+      fecha: muestra.fecha || new Date(),
+      registrado_por: muestra.registrado_por,
+      valor_ph: muestra.ph,
+      temperatura: muestra.temperatura,
+      detalle: `${alerta.mensaje}. pH ${Number(muestra.ph).toFixed(2)} (${evaluacion.estado.toLowerCase()}) en ${muestra.lote}. Temperatura: ${Number(muestra.temperatura).toFixed(1)} °C.`
+    }));
+  }
+  return creadas;
+}
+
+async function cargarUmbrales() {
+  const doc = await Config.findOne({ clave: 'umbrales' });
+  if (!doc) {
+    await Config.create({ clave: 'umbrales', ...UMBRALES });
+    return;
+  }
+  Object.assign(UMBRALES, {
+    phCritico: doc.phCritico,
+    phMastitis: doc.phMastitis,
+    rcs: doc.rcs,
+    ufc: doc.ufc,
+    temperatura: doc.temperatura
+  });
 }
 
 // ==========================================
@@ -295,14 +342,7 @@ async function registrarLecturas(tipos) {
     });
     muestras.push(muestra);
 
-    for (const alerta of evaluacion.alertas) {
-      alertas.push(await Alerta.create({
-        ...alerta,
-        muestra_id: muestra._id,
-        lote,
-        fecha: ahora
-      }));
-    }
+    alertas.push(...await crearAlertasParaMuestra(muestra, evaluacion));
   }
 
   return { lecturas: lecturasNuevas, muestras, alertas };
@@ -349,6 +389,7 @@ let mongoServer = null;
 let conexionEnCurso = null;
 
 async function asegurarDatosIniciales() {
+  await cargarUmbrales();
   const sensores = await asegurarSensores();
 
   if (await Lote.countDocuments() === 0) {
@@ -390,9 +431,7 @@ async function asegurarDatosIniciales() {
         fecha
       });
 
-      for (const alerta of evaluacion.alertas) {
-        await Alerta.create({ ...alerta, muestra_id: muestra._id, lote: item.lote, fecha });
-      }
+      await crearAlertasParaMuestra(muestra, evaluacion);
     }
   }
 
@@ -572,7 +611,7 @@ app.get('/api/alertas/supervisor', async (req, res, next) => {
 
 app.get('/api/alertas/admin', async (req, res, next) => {
   try {
-    const alertas = await Alerta.find({ enviada_al_admin: true, resuelta: false })
+    const alertas = await Alerta.find({ destinatario: 'ADMIN', enviada_al_admin: true, resuelta: false })
       .sort({ fecha: -1 }).limit(50);
     res.json(alertas);
   } catch (err) {
@@ -597,6 +636,33 @@ app.patch('/api/lotes/:id/separar', async (req, res, next) => {
     lote.estado = 'RECHAZADO';
     await lote.save();
     await Muestra.updateMany({ lote: lote.codigo }, { $set: { estado_lote: 'RECHAZADO' } });
+
+    const muestraCritica = await Muestra.findOne({ lote: lote.codigo, estado: 'CRÍTICO' })
+      .sort({ fecha: -1 });
+    if (muestraCritica) {
+      await Alerta.updateOne(
+        { muestra_id: muestraCritica._id, tipo: 'notificacion_admin', destinatario: 'ADMIN' },
+        {
+          $setOnInsert: {
+            muestra_id: muestraCritica._id,
+            lote: lote.codigo,
+            tipo: 'notificacion_admin',
+            mensaje: `Lote ${lote.codigo} rechazado por pH crítico (${Number(muestraCritica.ph).toFixed(2)}).`,
+            detalle: `Temperatura: ${Number(muestraCritica.temperatura).toFixed(1)} °C.`,
+            severidad: 'critica',
+            destinatario: 'ADMIN',
+            enviada_al_admin: false,
+            resuelta: false,
+            registrado_por: muestraCritica.registrado_por,
+            valor_ph: muestraCritica.ph,
+            temperatura: muestraCritica.temperatura,
+            fecha: new Date()
+          }
+        },
+        { upsert: true }
+      );
+    }
+
     res.json(lote);
   } catch (err) {
     next(err);
@@ -607,13 +673,39 @@ app.patch('/api/alertas/:id/enviar', async (req, res, next) => {
   try {
     if (!exigirRol(req, res, 'supervisor')) return;
 
-    const alerta = await Alerta.findByIdAndUpdate(
-      req.params.id,
-      { $set: { enviada_al_admin: true } },
-      { new: true }
-    );
+    const alerta = await Alerta.findById(req.params.id);
     if (!alerta) return res.status(404).json({ error: 'Alerta no encontrada.' });
-    res.json(alerta);
+
+    const nombreSupervisor = String(req.body.nombre || 'María');
+    await Alerta.updateMany(
+      { muestra_id: alerta.muestra_id },
+      { $set: { enviada_al_admin: true, enviada_por: nombreSupervisor } }
+    );
+
+    let notificacion = await Alerta.findOne({ muestra_id: alerta.muestra_id, destinatario: 'ADMIN' });
+    if (!notificacion) {
+      notificacion = await Alerta.create({
+        muestra_id: alerta.muestra_id,
+        lote: alerta.lote,
+        tipo: 'notificacion_admin',
+        mensaje: `Alerta enviada por el supervisor: ${alerta.mensaje}`,
+        detalle: alerta.detalle,
+        severidad: alerta.severidad,
+        destinatario: 'ADMIN',
+        enviada_al_admin: true,
+        enviada_por: nombreSupervisor,
+        resuelta: false,
+        registrado_por: alerta.registrado_por,
+        valor_ph: alerta.valor_ph,
+        temperatura: alerta.temperatura
+      });
+    } else {
+      notificacion.enviada_al_admin = true;
+      notificacion.enviada_por = nombreSupervisor;
+      await notificacion.save();
+    }
+
+    res.json(await Alerta.findById(alerta._id));
   } catch (err) {
     next(err);
   }
@@ -646,28 +738,61 @@ app.patch('/api/alertas/:id/resolver', async (req, res, next) => {
   }
 });
 
-app.get('/api/config', (req, res) => res.json(UMBRALES));
+app.get('/api/config', async (req, res, next) => {
+  try {
+    const doc = await Config.findOne({ clave: 'umbrales' }).lean();
+    const valores = doc
+      ? {
+          phCritico: doc.phCritico,
+          phMastitis: doc.phMastitis,
+          rcs: doc.rcs,
+          ufc: doc.ufc,
+          temperatura: doc.temperatura
+        }
+      : UMBRALES;
+    res.json(valores);
+  } catch (err) {
+    next(err);
+  }
+});
 
-app.patch('/api/config', (req, res) => {
-  if (!exigirRol(req, res, 'admin')) return;
+app.patch('/api/config', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'admin')) return;
 
-  const actualizacion = {};
-  for (const campo of ['phCritico', 'phMastitis', 'rcs', 'ufc', 'temperatura']) {
-    if (req.body[campo] === undefined) continue;
-    const valor = Number(req.body[campo]);
-    if (!Number.isFinite(valor) || valor < 0) {
-      return res.status(400).json({ error: `${campo} debe ser un número mayor o igual a 0.` });
+    const actualizacion = {};
+    for (const campo of ['phCritico', 'phMastitis', 'rcs', 'ufc', 'temperatura']) {
+      if (req.body[campo] === undefined) continue;
+      const valor = Number(req.body[campo]);
+      if (!Number.isFinite(valor) || valor < 0) {
+        return res.status(400).json({ error: `${campo} debe ser un número mayor o igual a 0.` });
+      }
+      actualizacion[campo] = valor;
     }
-    actualizacion[campo] = valor;
-  }
 
-  const proximo = { ...UMBRALES, ...actualizacion };
-  if (proximo.phCritico >= proximo.phMastitis || proximo.phMastitis > 14) {
-    return res.status(400).json({ error: 'El pH crítico debe ser menor que el pH de mastitis (máximo 14).' });
-  }
+    const proximo = { ...UMBRALES, ...actualizacion };
+    if (proximo.phCritico >= proximo.phMastitis || proximo.phMastitis > 14) {
+      return res.status(400).json({ error: 'El pH crítico debe ser menor que el pH de mastitis (máximo 14).' });
+    }
 
-  Object.assign(UMBRALES, proximo);
-  res.json(UMBRALES);
+    Object.assign(UMBRALES, proximo);
+    await Config.updateOne(
+      { clave: 'umbrales' },
+      {
+        $set: {
+          phCritico: proximo.phCritico,
+          phMastitis: proximo.phMastitis,
+          rcs: proximo.rcs,
+          ufc: proximo.ufc,
+          temperatura: proximo.temperatura
+        }
+      },
+      { upsert: true }
+    );
+    res.json(UMBRALES);
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.get('/api/usuarios', (req, res) => res.json(USUARIOS_DEMO));
@@ -743,9 +868,7 @@ app.post('/api/muestras', async (req, res, next) => {
       fecha: ahora
     });
 
-    for (const alerta of evaluacion.alertas) {
-      await Alerta.create({ ...alerta, muestra_id: muestra._id, lote, fecha: ahora });
-    }
+    await crearAlertasParaMuestra(muestra, evaluacion);
 
     res.status(201).json(muestra);
   } catch (err) {

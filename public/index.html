@@ -241,6 +241,7 @@
         <span class="dot-live"></span>
         <span>Simulador de sensores</span>
       </div>
+      <div class="sensor-status" id="rolBadge">[ADMIN] 👤</div>
       <label for="rolSelect" class="role-label">Vista de rol</label>
       <select id="rolSelect" aria-label="Vista de demostración por rol">
         <option value="admin">Administrador</option>
@@ -260,10 +261,18 @@
     <article class="summary-card accent-card"><div class="summary-label">Valorización estimada <span class="stat-icon" aria-hidden="true">$</span></div><div class="summary-number" id="summaryTotal">—</div><p>Suma de muestras · no es inventario</p></article>
   </section>
   <div id="feedback" role="status" aria-live="polite"></div>
+  <div class="card hidden" id="confirmacionSeparar" style="border-color:#fca5a5; background:#fef2f2;">
+    <h2 style="color:#991b1b; border-color:#fecaca;">🚨 Alerta generada</h2>
+    <p id="mensajeConfirmacion" style="margin:8px 0 12px;"></p>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-danger" id="btnSiSeparar">SÍ, SEPARAR</button>
+      <button id="btnNoSeparar">NO</button>
+    </div>
+  </div>
   <div class="grid-top" id="topGrid">
     <!-- Formulario Manual -->
     <div class="card" id="cardFormulario" style="margin-bottom: 0;">
-      <h2>Registrar Nueva Muestra</h2>
+      <h2 id="tituloFormulario">📝 Registrar Nueva Muestra</h2>
       <p class="section-description">Ingresa los datos de tu control manual.</p>
       <form id="formMuestra">
         <div class="form-group">
@@ -293,7 +302,7 @@
     <!-- Historial -->
     <div class="card" style="margin-bottom: 0;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h2 style="margin:0; border:none; padding:0;">Historial de Calidad</h2>
+        <h2 id="tituloHistorial" style="margin:0; border:none; padding:0;">📋 Historial de Calidad</h2>
         <div style="display:flex; gap:8px;">
           <button id="btnEliminar" class="btn-danger">Eliminar Seleccionados</button>
           <button id="btnRefrescar">Actualizar</button>
@@ -322,7 +331,7 @@
 
   <!-- Gráfico de Tendencia -->
   <div class="card" id="cardGrafico">
-    <h2>Tendencia de pH (Límite Crítico: 6.5)</h2>
+    <h2 id="tituloGrafico">📈 Tendencia de pH (Límite Crítico: 6.5)</h2>
     <div style="height: 280px;">
       <canvas id="phChart" role="img" aria-label="Tendencia de pH de las últimas 15 muestras y límite crítico de 6,5"></canvas>
     </div>
@@ -357,18 +366,19 @@
 
   <!-- Alertas MongoDB -->
   <div class="card" id="cardAlertas">
-    <h2>Centro de alertas de calidad</h2>
+    <h2 id="tituloAlertas">🔔 Centro de alertas de calidad</h2>
     <div id="listaAlertas">Sin alertas críticas.</div>
   </div>
 
   <!-- Panel exclusivo del administrador -->
   <div class="card hidden" id="cardAdmin">
     <h2>Panel de administración</h2>
+    <h3 style="font-size:0.85rem; color:var(--primary); margin-bottom:10px;">📊 Dashboard financiero</h3>
     <div class="kpi-grid">
       <div class="kpi">
         <div class="kpi-label">Pérdida estimada</div>
         <div class="kpi-value" id="kpiPerdida">$0</div>
-        <div class="kpi-sub">Diferencia frente a $450 por litro</div>
+        <div class="kpi-sub" id="kpiPerdidaSub">Leche no vendida: 0 L</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Lotes rechazados</div>
@@ -381,16 +391,16 @@
         <div class="kpi-sub">Enviadas por el supervisor</div>
       </div>
     </div>
+    <button id="btnReporte" style="margin-top:12px;">Ver reporte completo</button>
     <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-top:18px;">
       <div>
         <h3 style="font-size:0.85rem; color:var(--primary); margin-bottom:10px;">Configuración de umbrales</h3>
         <form id="formUmbrales">
-          <div class="form-group"><label for="inputPhCritico">pH crítico</label><input type="number" step="0.01" min="0" max="14" id="inputPhCritico" required /></div>
-          <div class="form-group"><label for="inputPhMastitis">pH mastitis</label><input type="number" step="0.01" min="0" max="14" id="inputPhMastitis" required /></div>
-          <div class="form-group"><label for="inputRcs">RCS (cel/mL)</label><input type="number" min="0" id="inputRcs" required /></div>
-          <div class="form-group"><label for="inputUfc">UFC (UFC/mL)</label><input type="number" min="0" id="inputUfc" required /></div>
-          <div class="form-group"><label for="inputTemperatura">Temperatura (°C)</label><input type="number" step="0.1" min="0" id="inputTemperatura" required /></div>
-          <button type="submit" class="btn-primary">Guardar umbrales</button>
+          <div class="form-group"><label for="inputPhCritico">Umbral pH crítico</label><div style="display:flex;gap:6px;"><input type="number" step="0.01" min="0" max="14" id="inputPhCritico" required /><button type="button" class="btn-umbral" data-campo="phCritico">Guardar</button></div></div>
+          <div class="form-group"><label for="inputPhMastitis">Umbral pH mastitis</label><div style="display:flex;gap:6px;"><input type="number" step="0.01" min="0" max="14" id="inputPhMastitis" required /><button type="button" class="btn-umbral" data-campo="phMastitis">Guardar</button></div></div>
+          <div class="form-group"><label for="inputRcs">Umbral RCS (cel/mL)</label><div style="display:flex;gap:6px;"><input type="number" min="0" id="inputRcs" required /><button type="button" class="btn-umbral" data-campo="rcs">Guardar</button></div></div>
+          <div class="form-group"><label for="inputUfc">Umbral UFC (UFC/mL)</label><div style="display:flex;gap:6px;"><input type="number" min="0" id="inputUfc" required /><button type="button" class="btn-umbral" data-campo="ufc">Guardar</button></div></div>
+          <div class="form-group"><label for="inputTemperatura">Umbral temperatura (°C)</label><div style="display:flex;gap:6px;"><input type="number" step="0.1" min="0" id="inputTemperatura" required /><button type="button" class="btn-umbral" data-campo="temperatura">Guardar</button></div></div>
         </form>
       </div>
       <div>
@@ -410,7 +420,14 @@
     let chartInstance = null;
     let rolActual = 'admin';
     let alertasActuales = [];
+    let muestraPendiente = null;
 
+    const NOMBRES_ROL = {
+      operador: 'Juan', supervisor: 'María', admin: 'Don Pedro', sensor_esp8266_mock: 'Sensor'
+    };
+    const ETIQUETAS_ROL = {
+      operador: 'Operador', supervisor: 'Supervisor', admin: 'Admin', sensor_esp8266_mock: 'Sensor'
+    };
     const formatoCLP = (n) => '$' + Number(n).toLocaleString('es-CL');
     const feedback = (text) => { document.getElementById('feedback').textContent = text; };
     const escapeHtml = (value) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -430,7 +447,8 @@
         btnEliminar: rolActual === 'admin',
         thCheck: rolActual === 'admin',
         thAccion: rolActual === 'operador',
-        headingAction: rolActual !== 'supervisor'
+        headingAction: rolActual !== 'supervisor',
+        confirmacionSeparar: rolActual === 'operador' && Boolean(muestraPendiente)
       };
 
       for (const [id, visible] of Object.entries(visibles)) {
@@ -438,6 +456,16 @@
       }
       document.getElementById('topGrid').style.gridTemplateColumns =
         visibles.cardFormulario ? '320px 1fr' : '1fr';
+      document.getElementById('rolBadge').textContent = `[${rolActual.toUpperCase()}] 👤`;
+      document.getElementById('tituloFormulario').textContent = rolActual === 'operador'
+        ? '📝 Registrar nueva muestra' : '📝 Registrar Nueva Muestra';
+      document.getElementById('tituloHistorial').textContent =
+        rolActual === 'operador' ? '📋 Mis muestras'
+          : rolActual === 'supervisor' ? '📋 Historial completo (todos los lotes)'
+            : '📋 Historial de Calidad';
+      document.getElementById('tituloGrafico').textContent = rolActual === 'supervisor'
+        ? '📈 Tendencia de pH (últimas 24 horas)'
+        : '📈 Tendencia de pH (Límite Crítico: 6.5)';
     }
 
     async function cargarLotes() {
@@ -467,6 +495,12 @@
         const alertas = await request(urlAlertas);
         alertasActuales = alertas;
         renderAlertas(alertas);
+        const tituloAlertas = document.getElementById('tituloAlertas');
+        if (rolActual === 'supervisor') {
+          tituloAlertas.textContent = `🔔 Notificaciones (${alertas.length} nuevas)`;
+        } else if (rolActual === 'admin') {
+          tituloAlertas.textContent = `🔔 Alertas del supervisor (${alertas.length} nueva${alertas.length === 1 ? '' : 's'})`;
+        }
         if (rolActual === 'admin') await cargarPanelAdmin(muestras, alertas);
 
         feedback('Actualizado a las ' + new Date().toLocaleTimeString('es-CL'));
@@ -477,9 +511,14 @@
       const [lotes, config, usuarios] = await Promise.all([
         request('/api/lotes'), request('/api/config'), request('/api/usuarios')
       ]);
-      const perdida = muestras.reduce((sum, m) =>
-        sum + Math.max(0, 450 - Number(m.precio_litro || 0)) * Number(m.volumen_litros || 0), 0);
+      const rechazadas = [...new Map(
+        muestras.filter(m => m.estado_lote === 'RECHAZADO').map(m => [m.lote, m])
+      ).values()];
+      const perdida = rechazadas.reduce((sum, m) => sum + Number(m.total_estimado || 0), 0);
+      const litrosNoVendidos = rechazadas.reduce((sum, m) => sum + Number(m.volumen_litros || 0), 0);
       document.getElementById('kpiPerdida').textContent = formatoCLP(perdida);
+      document.getElementById('kpiPerdidaSub').textContent =
+        `Leche no vendida: ${litrosNoVendidos.toLocaleString('es-CL')} L`;
       document.getElementById('kpiLotesRechazados').textContent = lotes.filter(l => l.estado === 'RECHAZADO').length;
       document.getElementById('kpiPendientes').textContent = alertas.length;
 
@@ -561,7 +600,8 @@
       const ordenadas = [...muestras].slice(0, 15).reverse();
       const labels = ordenadas.map(m => new Date(m.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }));
       const valores = ordenadas.map(m => m.valor_ph);
-      const umbral = ordenadas.map(() => 6.5);
+      const umbralCritico = Number(document.getElementById('inputPhCritico').value || 6.5);
+      const umbral = ordenadas.map(() => umbralCritico);
 
       chartInstance = new Chart(ctx, {
         type: 'line',
@@ -578,7 +618,7 @@
               pointRadius: 4
             },
             {
-              label: 'Límite crítico (6.5)',
+              label: `Límite crítico (${umbralCritico})`,
               data: umbral,
               borderColor: '#dc2626',
               borderDash: [6, 6],
@@ -622,9 +662,23 @@
         return;
       }
       cont.innerHTML = alertas.map(a => {
+        const hora = new Date(a.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+        const nombre = NOMBRES_ROL[a.registrado_por] || a.registrado_por || 'Juan';
+        const etiqueta = ETIQUETAS_ROL[a.registrado_por] || 'Operador';
+        const quien = a.registrado_por === 'sensor_esp8266_mock' ? 'Sensor' : `${nombre} (${etiqueta})`;
+        const autor = a.registrado_por === 'operador'
+          ? 'Operador: Juan.' : `Registrado por ${quien}.`;
+        const encabezado = a.destinatario === 'ADMIN'
+          ? `🚨 ${escapeHtml(a.mensaje)}`
+          : `🚨 ALERTA ${a.severidad === 'critica' ? 'CRÍTICA' : ''}: ${escapeHtml(a.lote || 'calidad')}`;
+        const detalle = a.destinatario === 'ADMIN'
+          ? `${escapeHtml(a.detalle || a.mensaje)} Supervisor: ${escapeHtml(a.enviada_por || 'María')}. ${autor}`
+          : `${escapeHtml(a.detalle || a.mensaje)} Registrado por ${escapeHtml(quien)}.`;
         let botones = '';
         if (rolActual === 'supervisor') {
-          botones = `<button class="btn-primary btn-enviar" data-id="${a._id}">Enviar al Administrador</button>`;
+          botones = `
+            <button class="btn-ver-grafico">Ver gráfico</button>
+            <button class="btn-primary btn-enviar" data-id="${a._id}">Enviar al Administrador</button>`;
         } else if (rolActual === 'admin') {
           botones = `
             <button class="btn-danger btn-resolver" data-id="${a._id}" data-accion="RECHAZAR_LOTE">Rechazar lote</button>
@@ -633,7 +687,8 @@
         }
         return `
           <div class="alert-item">
-            <div><strong>${new Date(a.fecha).toLocaleTimeString('es-CL')}</strong> — ${escapeHtml(a.mensaje)}</div>
+            <div><strong>${hora}</strong> — ${encabezado}</div>
+            <div style="margin-top:4px;">${detalle}</div>
             ${botones ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">${botones}</div>` : ''}
           </div>
         `;
@@ -642,6 +697,8 @@
 
     document.getElementById('rolSelect').addEventListener('change', (e) => {
       rolActual = e.target.value;
+      muestraPendiente = null;
+      document.getElementById('confirmacionSeparar').classList.add('hidden');
       aplicarPermisosPorRol();
       cargarDatos();
     });
@@ -665,7 +722,16 @@
         body: JSON.stringify(payload)
       });
       if (res.ok) {
+        const creada = await res.json();
         e.target.reset();
+        if (rolActual === 'operador' && (creada.estado === 'CRÍTICO' || creada.estado === 'SOSPECHA_MASTITIS')) {
+          muestraPendiente = { lote: creada.lote, id: creada._id };
+          document.getElementById('mensajeConfirmacion').textContent =
+            `pH ${Number(creada.valor_ph).toFixed(2)} (${creada.estado === 'CRÍTICO' ? 'crítico' : 'sospecha de mastitis'}) en ${creada.lote}. ¿Separar lote?`;
+          document.getElementById('confirmacionSeparar').classList.remove('hidden');
+        } else {
+          document.getElementById('confirmacionSeparar').classList.add('hidden');
+        }
         cargarDatos();
       } else {
         const err = await res.json();
@@ -704,12 +770,18 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ rol: 'operador' })
         });
-        feedback(`Lote ${boton.dataset.lote} separado correctamente.`);
+        feedback(`Lote ${boton.dataset.lote} separado. Notificación lista para el supervisor y el administrador.`);
         cargarDatos();
       } catch (err) { feedback(err.message); }
     });
 
     document.getElementById('listaAlertas').addEventListener('click', async (e) => {
+      const verGrafico = e.target.closest('.btn-ver-grafico');
+      if (verGrafico) {
+        document.getElementById('cardGrafico').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        feedback('Revisa la tendencia de pH antes de enviar la alerta.');
+        return;
+      }
       const enviar = e.target.closest('.btn-enviar');
       const resolver = e.target.closest('.btn-resolver');
       if (!enviar && !resolver) return;
@@ -718,7 +790,7 @@
           await request(`/api/alertas/${enviar.dataset.id}/enviar`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ rol: 'supervisor' })
+            body: JSON.stringify({ rol: 'supervisor', nombre: 'María' })
           });
           feedback('Alerta enviada al administrador.');
         } else {
@@ -727,30 +799,63 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ rol: 'admin', accion: resolver.dataset.accion })
           });
-          feedback(`Alerta resuelta: ${resolver.dataset.accion}.`);
+          feedback(`Alerta resuelta con la acción ${resolver.dataset.accion}.`);
         }
         cargarDatos();
       } catch (err) { feedback(err.message); }
     });
 
-    document.getElementById('formUmbrales').addEventListener('submit', async (e) => {
-      e.preventDefault();
+    document.getElementById('formUmbrales').addEventListener('submit', (e) => e.preventDefault());
+
+    document.getElementById('formUmbrales').addEventListener('click', async (e) => {
+      const boton = e.target.closest('.btn-umbral');
+      if (!boton) return;
+      const campos = {
+        phCritico: 'inputPhCritico',
+        phMastitis: 'inputPhMastitis',
+        rcs: 'inputRcs',
+        ufc: 'inputUfc',
+        temperatura: 'inputTemperatura'
+      };
+      const campo = boton.dataset.campo;
       try {
         await request('/api/config', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             rolSolicitante: 'admin',
-            phCritico: document.getElementById('inputPhCritico').value,
-            phMastitis: document.getElementById('inputPhMastitis').value,
-            rcs: document.getElementById('inputRcs').value,
-            ufc: document.getElementById('inputUfc').value,
-            temperatura: document.getElementById('inputTemperatura').value
+            [campo]: document.getElementById(campos[campo]).value
           })
         });
-        feedback('Umbrales actualizados.');
+        feedback(`Umbral ${campo} actualizado en la base de datos.`);
         cargarDatos();
       } catch (err) { feedback(err.message); }
+    });
+
+    document.getElementById('btnSiSeparar').addEventListener('click', async () => {
+      if (!muestraPendiente) return;
+      try {
+        await request(`/api/lotes/${encodeURIComponent(muestraPendiente.lote)}/separar`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rol: 'operador' })
+        });
+        document.getElementById('confirmacionSeparar').classList.add('hidden');
+        feedback(`Lote ${muestraPendiente.lote} separado. Supervisor y administrador notificados.`);
+        muestraPendiente = null;
+        cargarDatos();
+      } catch (err) { feedback(err.message); }
+    });
+
+    document.getElementById('btnNoSeparar').addEventListener('click', () => {
+      document.getElementById('confirmacionSeparar').classList.add('hidden');
+      feedback('Lote mantenido. La alerta continúa en la bandeja del supervisor.');
+      muestraPendiente = null;
+    });
+
+    document.getElementById('btnReporte').addEventListener('click', () => {
+      document.getElementById('topGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      feedback('Reporte: revisa el historial completo y los lotes rechazados.');
     });
 
     document.getElementById('tbodyUsuarios').addEventListener('change', async (e) => {
