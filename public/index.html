@@ -337,6 +337,20 @@
     </div>
   </div>
 
+  <!-- Registros por parámetro -->
+  <div class="card" id="cardRegistros">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+      <h2 id="tituloRegistros" style="margin:0; border:none; padding:0;">📋 Registros por parámetro</h2>
+      <div id="tabsRegistros" style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" data-tipo="pH" aria-pressed="true">pH</button>
+        <button type="button" data-tipo="temperatura" aria-pressed="false">Temperatura</button>
+        <button type="button" data-tipo="RCS" aria-pressed="false">RCS</button>
+        <button type="button" data-tipo="UFC" aria-pressed="false">UFC</button>
+      </div>
+    </div>
+    <div class="table-wrap" id="contenedorRegistros"></div>
+  </div>
+
   <!-- Deductor de Precios -->
   <div class="card" id="cardPrecios">
     <h2>Valorización de la última muestra</h2>
@@ -421,12 +435,22 @@
     let rolActual = 'admin';
     let alertasActuales = [];
     let muestraPendiente = null;
+    let parametroRegistros = 'pH';
+    let registrosActuales = [];
 
     const NOMBRES_ROL = {
       operador: 'Juan', supervisor: 'María', admin: 'Don Pedro', sensor_esp8266_mock: 'Sensor'
     };
     const ETIQUETAS_ROL = {
       operador: 'Operador', supervisor: 'Supervisor', admin: 'Admin', sensor_esp8266_mock: 'Sensor'
+    };
+    const PARAMETRO_POR_TIPO = {
+      ph_critico: 'pH',
+      sospecha_mastitis: 'pH',
+      alerta_sanitaria: 'RCS',
+      alerta_higiene: 'UFC',
+      riesgo_acidificacion: 'Temperatura',
+      notificacion_admin: 'Lote'
     };
     const formatoCLP = (n) => '$' + Number(n).toLocaleString('es-CL');
     const feedback = (text) => { document.getElementById('feedback').textContent = text; };
@@ -466,6 +490,9 @@
       document.getElementById('tituloGrafico').textContent = rolActual === 'supervisor'
         ? '📈 Tendencia de pH (últimas 24 horas)'
         : '📈 Tendencia de pH (Límite Crítico: 6.5)';
+      document.getElementById('tituloRegistros').textContent = rolActual === 'operador'
+        ? '📋 Mis registros por parámetro'
+        : '📋 Registros por parámetro (todos los lotes)';
     }
 
     async function cargarLotes() {
@@ -489,6 +516,9 @@
         renderTabla(muestras);
         renderGrafico(muestras);
         renderPrecios(muestras[0]);
+
+        registrosActuales = await request(`/api/registros?rol=${rolActual}`);
+        renderRegistros();
 
         const urlAlertas = rolActual === 'supervisor' ? '/api/alertas/supervisor'
           : rolActual === 'admin' ? '/api/alertas/admin' : '/api/alertas';
@@ -592,6 +622,67 @@
       }).join('');
     }
 
+    function renderRegistros() {
+      const cont = document.getElementById('contenedorRegistros');
+      document.querySelectorAll('#tabsRegistros button').forEach((btn) => {
+        const activo = btn.dataset.tipo === parametroRegistros;
+        btn.setAttribute('aria-pressed', String(activo));
+        btn.style.background = activo ? 'var(--primary)' : '';
+        btn.style.color = activo ? '#fff' : '';
+      });
+
+      const filtrados = registrosActuales
+        .filter((r) => r.tipo === parametroRegistros)
+        .slice(0, 60);
+      if (!filtrados.length) {
+        cont.innerHTML = `<p style="color:var(--muted);">No hay registros de ${escapeHtml(parametroRegistros)} para este rol.</p>`;
+        return;
+      }
+
+      const umbralTexto = (umbral) => {
+        if (umbral && typeof umbral === 'object') {
+          return `crítico ${umbral.critico} / mastitis ${umbral.mastitis}`;
+        }
+        return umbral === null || umbral === undefined
+          ? '—' : Number(umbral).toLocaleString('es-CL');
+      };
+      const valorTexto = (r) => {
+        const n = Number(r.valor);
+        if (r.tipo === 'pH') return n.toFixed(2);
+        if (r.tipo === 'temperatura') return n.toFixed(1);
+        return n.toLocaleString('es-CL');
+      };
+      const badgeRegistro = (estado) => {
+        const clase = ['CRÍTICO', 'SOSPECHA_MASTITIS', 'ALERTA'].includes(estado)
+          ? 'badge-crit' : estado === 'ATENCIÓN' ? 'badge-warn' : 'badge-ok';
+        return `<span class="badge ${clase}">${escapeHtml(estado)}</span>`;
+      };
+
+      cont.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>FECHA</th><th>LOTE</th><th>VALOR</th><th>UMBRAL</th>
+              <th>ESTADO</th><th>ORIGEN</th><th>REGISTRADO POR</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtrados.map((r) => `
+              <tr>
+                <td>${new Date(r.fecha).toLocaleString('es-CL')}</td>
+                <td>${escapeHtml(r.lote)}</td>
+                <td><strong>${valorTexto(r)} ${escapeHtml(r.unidad || '')}</strong></td>
+                <td>${escapeHtml(umbralTexto(r.umbral))}</td>
+                <td>${badgeRegistro(r.estado)}</td>
+                <td>${r.origen === 'sensor' ? 'Sensor' : 'Manual'}</td>
+                <td>${escapeHtml(NOMBRES_ROL[r.registrado_por] || r.registrado_por || '—')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
     function renderGrafico(muestras) {
       if (typeof Chart === 'undefined') return;
       const ctx = document.getElementById('phChart').getContext('2d');
@@ -668,9 +759,10 @@
         const quien = a.registrado_por === 'sensor_esp8266_mock' ? 'Sensor' : `${nombre} (${etiqueta})`;
         const autor = a.registrado_por === 'operador'
           ? 'Operador: Juan.' : `Registrado por ${quien}.`;
+        const parametro = a.parametro || PARAMETRO_POR_TIPO[a.tipo] || 'Calidad';
         const encabezado = a.destinatario === 'ADMIN'
           ? `🚨 ${escapeHtml(a.mensaje)}`
-          : `🚨 ALERTA ${a.severidad === 'critica' ? 'CRÍTICA' : ''}: ${escapeHtml(a.lote || 'calidad')}`;
+          : `🚨 ALERTA ${escapeHtml(parametro.toUpperCase())}${a.severidad === 'critica' ? ' CRÍTICA' : ''}: ${escapeHtml(a.lote || 'calidad')}`;
         const detalle = a.destinatario === 'ADMIN'
           ? `${escapeHtml(a.detalle || a.mensaje)} Supervisor: ${escapeHtml(a.enviada_por || 'María')}. ${autor}`
           : `${escapeHtml(a.detalle || a.mensaje)} Registrado por ${escapeHtml(quien)}.`;
@@ -724,10 +816,14 @@
       if (res.ok) {
         const creada = await res.json();
         e.target.reset();
-        if (rolActual === 'operador' && (creada.estado === 'CRÍTICO' || creada.estado === 'SOSPECHA_MASTITIS')) {
+        const alertasNuevas = creada.alertas || [];
+        const grave = alertasNuevas.find((a) => a.severidad === 'critica')
+          || alertasNuevas.find((a) => a.severidad === 'alta');
+        if (rolActual === 'operador' && grave) {
           muestraPendiente = { lote: creada.lote, id: creada._id };
+          const detalleGrave = grave.detalle || `${grave.mensaje} en ${creada.lote}.`;
           document.getElementById('mensajeConfirmacion').textContent =
-            `pH ${Number(creada.valor_ph).toFixed(2)} (${creada.estado === 'CRÍTICO' ? 'crítico' : 'sospecha de mastitis'}) en ${creada.lote}. ¿Separar lote?`;
+            `${detalleGrave} ¿Separar lote?`;
           document.getElementById('confirmacionSeparar').classList.remove('hidden');
         } else {
           document.getElementById('confirmacionSeparar').classList.add('hidden');
@@ -742,6 +838,13 @@
     });
 
     document.getElementById('btnRefrescar').addEventListener('click', cargarDatos);
+
+    document.getElementById('tabsRegistros').addEventListener('click', (e) => {
+      const boton = e.target.closest('button[data-tipo]');
+      if (!boton) return;
+      parametroRegistros = boton.dataset.tipo;
+      renderRegistros();
+    });
 
     document.getElementById('checkAll').addEventListener('change', (e) => {
       document.querySelectorAll('.row-check').forEach(c => c.checked = e.target.checked);
@@ -855,7 +958,7 @@
 
     document.getElementById('btnReporte').addEventListener('click', () => {
       document.getElementById('topGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      feedback('Reporte: revisa el historial completo y los lotes rechazados.');
+      feedback('Reporte: revisa los registros por parámetro y los lotes rechazados.');
     });
 
     document.getElementById('tbodyUsuarios').addEventListener('change', async (e) => {

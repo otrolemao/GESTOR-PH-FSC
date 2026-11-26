@@ -15,7 +15,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 // ==========================================
 // 1. CONFIGURACIÓN DE SENSORES Y UMBRALES
 // ==========================================
-const LOTES = ['ESTANQUE-A', 'ESTANQUE-B', 'CAMION-01'];
+const LOTES = ['ESTANQUE-A', 'ESTANQUE-B'];
 const TIPOS_SENSOR = ['pH', 'temperatura', 'RCS', 'UFC'];
 const TIPOS_TIEMPO_REAL = ['pH', 'temperatura'];
 const TIPOS_LABORATORIO = ['RCS', 'UFC'];
@@ -27,8 +27,7 @@ const UNIDADES = {
 };
 const VOLUMENES_POR_LOTE = {
   'ESTANQUE-A': 1000,
-  'ESTANQUE-B': 750,
-  'CAMION-01': 1200
+  'ESTANQUE-B': 750
 };
 const UMBRALES = {
   phCritico: 6.5,
@@ -89,6 +88,8 @@ muestraSchema.virtual('valor_ph').get(function () {
 const alertaSchema = new mongoose.Schema({
   muestra_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Muestra', required: true },
   tipo: { type: String, required: true },
+  parametro: { type: String, enum: ['pH', 'temperatura', 'RCS', 'UFC'], default: 'pH' },
+  unidad: { type: String },
   mensaje: { type: String, required: true },
   severidad: {
     type: String,
@@ -154,7 +155,10 @@ function evaluarCalidad(ph, temperatura, rcs, ufc) {
     precio_litro = 0;
     alertas.push({
       tipo: 'ph_critico',
+      parametro: 'pH',
+      unidad: 'pH',
       mensaje: 'Leche cortada',
+      detalle: `pH ${phNum.toFixed(2)} (crítico; límite ${UMBRALES.phCritico})`,
       severidad: 'critica',
       valor_observado: phNum,
       umbral: UMBRALES.phCritico
@@ -164,7 +168,10 @@ function evaluarCalidad(ph, temperatura, rcs, ufc) {
     precio_litro = 0;
     alertas.push({
       tipo: 'sospecha_mastitis',
+      parametro: 'pH',
+      unidad: 'pH',
       mensaje: 'Posible mastitis',
+      detalle: `pH ${phNum.toFixed(2)} (sospecha de mastitis; límite ${UMBRALES.phMastitis})`,
       severidad: 'alta',
       valor_observado: phNum,
       umbral: UMBRALES.phMastitis
@@ -177,7 +184,10 @@ function evaluarCalidad(ph, temperatura, rcs, ufc) {
   if (rcsNum > UMBRALES.rcs) {
     alertas.push({
       tipo: 'alerta_sanitaria',
+      parametro: 'RCS',
+      unidad: 'cel/mL',
       mensaje: 'Sanidad: mastitis',
+      detalle: `RCS ${rcsNum.toLocaleString('es-CL')} cel/mL (límite ${UMBRALES.rcs.toLocaleString('es-CL')})`,
       severidad: 'alta',
       valor_observado: rcsNum,
       umbral: UMBRALES.rcs
@@ -187,7 +197,10 @@ function evaluarCalidad(ph, temperatura, rcs, ufc) {
   if (ufcNum > UMBRALES.ufc) {
     alertas.push({
       tipo: 'alerta_higiene',
+      parametro: 'UFC',
+      unidad: 'UFC/mL',
       mensaje: 'Higiene: revisar ordeño/enfriamiento',
+      detalle: `UFC ${ufcNum.toLocaleString('es-CL')} UFC/mL (límite ${UMBRALES.ufc.toLocaleString('es-CL')})`,
       severidad: 'media',
       valor_observado: ufcNum,
       umbral: UMBRALES.ufc
@@ -197,7 +210,10 @@ function evaluarCalidad(ph, temperatura, rcs, ufc) {
   if (tempNum > UMBRALES.temperatura) {
     alertas.push({
       tipo: 'riesgo_acidificacion',
+      parametro: 'temperatura',
+      unidad: '°C',
       mensaje: 'Riesgo de acidificación',
+      detalle: `Temperatura ${tempNum.toFixed(1)} °C (límite ${UMBRALES.temperatura} °C)`,
       severidad: 'media',
       valor_observado: tempNum,
       umbral: UMBRALES.temperatura
@@ -218,7 +234,7 @@ async function crearAlertasParaMuestra(muestra, evaluacion) {
       registrado_por: muestra.registrado_por,
       valor_ph: muestra.ph,
       temperatura: muestra.temperatura,
-      detalle: `${alerta.mensaje}. pH ${Number(muestra.ph).toFixed(2)} (${evaluacion.estado.toLowerCase()}) en ${muestra.lote}. Temperatura: ${Number(muestra.temperatura).toFixed(1)} °C.`
+      detalle: `${alerta.detalle || alerta.mensaje} en ${muestra.lote}.`
     }));
   }
   return creadas;
@@ -237,6 +253,27 @@ async function cargarUmbrales() {
     ufc: doc.ufc,
     temperatura: doc.temperatura
   });
+}
+
+function umbralMedicion(tipo) {
+  if (tipo === 'pH') return { critico: UMBRALES.phCritico, mastitis: UMBRALES.phMastitis };
+  if (tipo === 'temperatura') return UMBRALES.temperatura;
+  if (tipo === 'RCS') return UMBRALES.rcs;
+  if (tipo === 'UFC') return UMBRALES.ufc;
+  return null;
+}
+
+function clasificarMedicion(tipo, valor) {
+  const n = Number(valor);
+  if (tipo === 'pH') {
+    if (n < UMBRALES.phCritico) return 'CRÍTICO';
+    if (n > UMBRALES.phMastitis) return 'SOSPECHA_MASTITIS';
+    if (n <= 6.6) return 'ATENCIÓN';
+    return 'ÓPTIMO';
+  }
+  const umbral = umbralMedicion(tipo);
+  if (umbral === null) return 'SIN_DATOS';
+  return n > umbral ? 'ALERTA' : 'NORMAL';
 }
 
 // ==========================================
@@ -395,8 +432,7 @@ async function asegurarDatosIniciales() {
   if (await Lote.countDocuments() === 0) {
     await Lote.insertMany([
       { codigo: 'ESTANQUE-A', descripcion: 'Estanque de frío principal', capacidad_litros: 2000 },
-      { codigo: 'ESTANQUE-B', descripcion: 'Estanque de frío secundario', capacidad_litros: 1500 },
-      { codigo: 'CAMION-01', descripcion: 'Camión recolector COLUN', capacidad_litros: 5000 }
+      { codigo: 'ESTANQUE-B', descripcion: 'Estanque de frío secundario', capacidad_litros: 1500 }
     ]);
   }
 
@@ -405,7 +441,6 @@ async function asegurarDatosIniciales() {
     { lote: 'ESTANQUE-A', ph: 6.72, temperatura: 4.3, rcs: 95000, ufc: 18000, offsetMin: 25 },
     { lote: 'ESTANQUE-B', ph: 6.55, temperatura: 5.8, rcs: 150000, ufc: 45000, offsetMin: 20 },
     { lote: 'ESTANQUE-B', ph: 6.24, temperatura: 8.2, rcs: 210000, ufc: 120000, offsetMin: 15 },
-    { lote: 'CAMION-01', ph: 6.84, temperatura: 3.8, rcs: 80000, ufc: 15000, offsetMin: 10 },
     { lote: 'ESTANQUE-A', ph: 6.92, temperatura: 6.4, rcs: 90000, ufc: 30000, offsetMin: 5 }
   ];
 
@@ -567,6 +602,64 @@ app.get('/api/lecturas', async (req, res, next) => {
   }
 });
 
+app.get('/api/registros', async (req, res, next) => {
+  try {
+    const soloPropias = req.query.rol === 'operador';
+    const [lecturas, muestras, sensores] = await Promise.all([
+      soloPropias ? Promise.resolve([]) : Lectura.find().sort({ fecha: -1 }).limit(500),
+      Muestra.find(soloPropias ? { registrado_por: 'operador' } : {}).sort({ fecha: -1 }).limit(500),
+      Sensor.find().select('sensorId ubicacion')
+    ]);
+
+    const lotePorSensor = new Map(sensores.map((s) => [s.sensorId, s.ubicacion]));
+    const registros = [];
+
+    for (const lectura of lecturas) {
+      const lote = lotePorSensor.get(lectura.sensorId);
+      if (!lote) continue;
+      registros.push({
+        fecha: lectura.fecha,
+        lote,
+        tipo: lectura.tipo,
+        valor: lectura.valor,
+        unidad: lectura.unidad,
+        umbral: umbralMedicion(lectura.tipo),
+        estado: clasificarMedicion(lectura.tipo, lectura.valor),
+        origen: 'sensor',
+        registrado_por: 'sensor_esp8266_mock'
+      });
+    }
+
+    for (const muestra of muestras) {
+      for (const [tipo, valor] of Object.entries({
+        pH: muestra.ph,
+        temperatura: muestra.temperatura,
+        RCS: muestra.rcs,
+        UFC: muestra.ufc
+      })) {
+        if (valor === undefined || valor === null) continue;
+        registros.push({
+          fecha: muestra.fecha,
+          lote: muestra.lote,
+          tipo,
+          valor,
+          unidad: UNIDADES[tipo],
+          umbral: umbralMedicion(tipo),
+          estado: clasificarMedicion(tipo, valor),
+          origen: 'manual',
+          registrado_por: muestra.registrado_por,
+          muestra_id: muestra._id
+        });
+      }
+    }
+
+    registros.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    res.json(registros.slice(0, 500));
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.post('/api/simular', async (req, res, next) => {
   try {
     const resultado = await registrarLecturas(TIPOS_SENSOR);
@@ -637,9 +730,18 @@ app.patch('/api/lotes/:id/separar', async (req, res, next) => {
     await lote.save();
     await Muestra.updateMany({ lote: lote.codigo }, { $set: { estado_lote: 'RECHAZADO' } });
 
-    const muestraCritica = await Muestra.findOne({ lote: lote.codigo, estado: 'CRÍTICO' })
-      .sort({ fecha: -1 });
+    const filtroGrave = {
+      lote: lote.codigo,
+      tipo: { $ne: 'notificacion_admin' },
+      severidad: { $in: ['critica', 'alta'] }
+    };
+    const alertaGrave = await Alerta.findOne({ ...filtroGrave, registrado_por: 'operador' }).sort({ fecha: -1 })
+      || await Alerta.findOne(filtroGrave).sort({ fecha: -1 });
+    const muestraCritica = alertaGrave ? await Muestra.findById(alertaGrave.muestra_id) : null;
     if (muestraCritica) {
+      const motivo = alertaGrave.parametro === 'pH'
+        ? `pH crítico (${Number(muestraCritica.ph).toFixed(2)})`
+        : `${alertaGrave.mensaje} (${alertaGrave.detalle})`;
       await Alerta.updateOne(
         { muestra_id: muestraCritica._id, tipo: 'notificacion_admin', destinatario: 'ADMIN' },
         {
@@ -647,8 +749,10 @@ app.patch('/api/lotes/:id/separar', async (req, res, next) => {
             muestra_id: muestraCritica._id,
             lote: lote.codigo,
             tipo: 'notificacion_admin',
-            mensaje: `Lote ${lote.codigo} rechazado por pH crítico (${Number(muestraCritica.ph).toFixed(2)}).`,
-            detalle: `Temperatura: ${Number(muestraCritica.temperatura).toFixed(1)} °C.`,
+            mensaje: `Lote ${lote.codigo} rechazado por ${motivo}.`,
+            detalle: alertaGrave.detalle
+              ? `${alertaGrave.detalle} en ${lote.codigo}.`
+              : `Temperatura: ${Number(muestraCritica.temperatura).toFixed(1)} °C.`,
             severidad: 'critica',
             destinatario: 'ADMIN',
             enviada_al_admin: false,
@@ -868,9 +972,9 @@ app.post('/api/muestras', async (req, res, next) => {
       fecha: ahora
     });
 
-    await crearAlertasParaMuestra(muestra, evaluacion);
+    const alertasCreadas = await crearAlertasParaMuestra(muestra, evaluacion);
 
-    res.status(201).json(muestra);
+    res.status(201).json({ ...muestra.toObject(), alertas: alertasCreadas });
   } catch (err) {
     next(err);
   }
