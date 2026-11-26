@@ -37,6 +37,13 @@ const UMBRALES = {
   ufc: 100000,
   temperatura: 6
 };
+const ESTADOS_LOTE = ['APROBADO', 'RECHAZADO', 'EN_REVISION'];
+const ACCIONES_ALERTA = ['RECHAZAR_LOTE', 'LLAMAR_LABORATORIO', 'IGNORAR'];
+const USUARIOS_DEMO = [
+  { id: 'u1', nombre: 'María González', email: 'm.gonzalez@fundo.cl', rol: 'operador' },
+  { id: 'u2', nombre: 'Carlos Rojas', email: 'c.rojas@fundo.cl', rol: 'supervisor' },
+  { id: 'u3', nombre: 'Jorge Lema', email: 'jorge.lema@fundo.cl', rol: 'admin' }
+];
 
 // ==========================================
 // 2. MODELOS MONGOOSE
@@ -63,6 +70,8 @@ const muestraSchema = new mongoose.Schema({
   rcs: { type: Number, default: 0, min: 0 },
   ufc: { type: Number, default: 0, min: 0 },
   estado: { type: String, required: true },
+  incidencia: { type: String, trim: true },
+  estado_lote: { type: String, enum: ['APROBADO', 'RECHAZADO'], default: 'APROBADO' },
   precio_litro: { type: Number, required: true },
   total_estimado: { type: Number, required: true },
   fecha: { type: Date, default: Date.now, index: true },
@@ -90,7 +99,11 @@ const alertaSchema = new mongoose.Schema({
   fecha: { type: Date, default: Date.now, index: true },
   lote: { type: String },
   valor_observado: { type: Number },
-  umbral: { type: Number }
+  umbral: { type: Number },
+  destinatario: { type: String, enum: ['SUPERVISOR', 'ADMIN'], default: 'SUPERVISOR' },
+  enviada_al_admin: { type: Boolean, default: false },
+  resuelta: { type: Boolean, default: false },
+  accion: { type: String, enum: ACCIONES_ALERTA }
 });
 
 const loteSchema = new mongoose.Schema({
@@ -98,6 +111,7 @@ const loteSchema = new mongoose.Schema({
   descripcion: { type: String, required: true },
   capacidad_litros: { type: Number, required: true },
   activo: { type: Boolean, default: true },
+  estado: { type: String, enum: ESTADOS_LOTE, default: 'APROBADO' },
   fecha_creacion: { type: Date, default: Date.now }
 });
 
@@ -121,60 +135,58 @@ function evaluarCalidad(ph, temperatura, rcs, ufc) {
   let precio_litro = 450;
 
   if (phNum < UMBRALES.phCritico) {
-    estado = 'CRÍTICO (CORTADA)';
+    estado = 'CRÍTICO';
     precio_litro = 0;
     alertas.push({
       tipo: 'ph_critico',
-      mensaje: `pH ${phNum.toFixed(2)} por debajo de 6.5. Leche cortada, valorizada a $0.`,
+      mensaje: 'Leche cortada',
       severidad: 'critica',
       valor_observado: phNum,
       umbral: UMBRALES.phCritico
     });
-  } else if (phNum <= 6.6) {
-    estado = 'ATENCIÓN';
-    precio_litro = 400;
   } else if (phNum > UMBRALES.phMastitis) {
-    estado = 'SOSPECHA DE MASTITIS';
+    estado = 'SOSPECHA_MASTITIS';
+    precio_litro = 0;
     alertas.push({
       tipo: 'sospecha_mastitis',
-      mensaje: `pH ${phNum.toFixed(2)} por encima de 6.9. Sospecha de mastitis.`,
+      mensaje: 'Posible mastitis',
       severidad: 'alta',
       valor_observado: phNum,
       umbral: UMBRALES.phMastitis
     });
+  } else if (phNum <= 6.6) {
+    estado = 'ATENCIÓN';
+    precio_litro = 400;
   }
 
   if (rcsNum > UMBRALES.rcs) {
     alertas.push({
       tipo: 'alerta_sanitaria',
-      mensaje: `RCS ${Math.round(rcsNum).toLocaleString('es-CL')} cel/mL > 200.000. Alerta sanitaria (mastitis).`,
+      mensaje: 'Sanidad: mastitis',
       severidad: 'alta',
       valor_observado: rcsNum,
       umbral: UMBRALES.rcs
     });
-    if (estado === 'ÓPTIMO') estado = 'ALERTA SANITARIA';
   }
 
   if (ufcNum > UMBRALES.ufc) {
     alertas.push({
       tipo: 'alerta_higiene',
-      mensaje: `UFC ${Math.round(ufcNum).toLocaleString('es-CL')} UFC/mL > 100.000. Revisar ordeño y enfriamiento.`,
+      mensaje: 'Higiene: revisar ordeño/enfriamiento',
       severidad: 'media',
       valor_observado: ufcNum,
       umbral: UMBRALES.ufc
     });
-    if (estado === 'ÓPTIMO') estado = 'ALERTA DE HIGIENE';
   }
 
   if (tempNum > UMBRALES.temperatura) {
     alertas.push({
       tipo: 'riesgo_acidificacion',
-      mensaje: `Temperatura ${tempNum.toFixed(1)} °C > 6 °C. Riesgo de acidificación de la leche.`,
+      mensaje: 'Riesgo de acidificación',
       severidad: 'media',
       valor_observado: tempNum,
       umbral: UMBRALES.temperatura
     });
-    if (estado === 'ÓPTIMO') estado = 'RIESGO DE ACIDIFICACIÓN';
   }
 
   return { estado, precio_litro, alertas };
@@ -438,8 +450,28 @@ async function conectarDB() {
 }
 
 // ==========================================
-// 6. RUTAS API REST
+// 6. ROLES Y RUTAS API REST
 // ==========================================
+function normalizarRol(rol) {
+  const valor = String(rol || '').trim().toLowerCase();
+  return ['administrador', 'administrator'].includes(valor) ? 'admin' : valor;
+}
+
+function rolDeSolicitud(req) {
+  const body = req.body || {};
+  return normalizarRol(
+    body.rolSolicitante || body.rol ||
+    req.query.rolSolicitante || req.query.rol ||
+    req.headers['x-rol']
+  );
+}
+
+function exigirRol(req, res, esperado) {
+  if (rolDeSolicitud(req) === esperado) return true;
+  res.status(403).json({ error: `Esta acción solo está disponible para el rol ${esperado}.` });
+  return false;
+}
+
 app.use('/api', async (req, res, next) => {
   try {
     await conectarDB();
@@ -528,6 +560,133 @@ app.get('/api/alertas', async (req, res, next) => {
   }
 });
 
+app.get('/api/alertas/supervisor', async (req, res, next) => {
+  try {
+    const alertas = await Alerta.find({ destinatario: 'SUPERVISOR', enviada_al_admin: false })
+      .sort({ fecha: -1 }).limit(50);
+    res.json(alertas);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/alertas/admin', async (req, res, next) => {
+  try {
+    const alertas = await Alerta.find({ enviada_al_admin: true, resuelta: false })
+      .sort({ fecha: -1 }).limit(50);
+    res.json(alertas);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.patch('/api/lotes/:id/separar', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'operador')) return;
+
+    const { id } = req.params;
+    const filtro = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { codigo: id };
+    const lote = await Lote.findOne(filtro);
+    if (!lote) return res.status(404).json({ error: 'Lote no encontrado.' });
+
+    const muestraPropia = await Muestra.exists({ lote: lote.codigo, registrado_por: 'operador' });
+    if (!muestraPropia) {
+      return res.status(403).json({ error: 'Solo puedes separar un lote del que registraste una muestra.' });
+    }
+
+    lote.estado = 'RECHAZADO';
+    await lote.save();
+    await Muestra.updateMany({ lote: lote.codigo }, { $set: { estado_lote: 'RECHAZADO' } });
+    res.json(lote);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.patch('/api/alertas/:id/enviar', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'supervisor')) return;
+
+    const alerta = await Alerta.findByIdAndUpdate(
+      req.params.id,
+      { $set: { enviada_al_admin: true } },
+      { new: true }
+    );
+    if (!alerta) return res.status(404).json({ error: 'Alerta no encontrada.' });
+    res.json(alerta);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.patch('/api/alertas/:id/resolver', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'admin')) return;
+
+    const { accion } = req.body;
+    if (!ACCIONES_ALERTA.includes(accion)) {
+      return res.status(400).json({ error: `Acción no válida. Usa ${ACCIONES_ALERTA.join(', ')}.` });
+    }
+
+    const alerta = await Alerta.findById(req.params.id);
+    if (!alerta) return res.status(404).json({ error: 'Alerta no encontrada.' });
+
+    alerta.resuelta = true;
+    alerta.accion = accion;
+    await alerta.save();
+
+    if (accion === 'RECHAZAR_LOTE' && alerta.lote) {
+      await Lote.updateMany({ codigo: alerta.lote }, { $set: { estado: 'RECHAZADO' } });
+      await Muestra.updateMany({ lote: alerta.lote }, { $set: { estado_lote: 'RECHAZADO' } });
+    }
+
+    res.json(alerta);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/config', (req, res) => res.json(UMBRALES));
+
+app.patch('/api/config', (req, res) => {
+  if (!exigirRol(req, res, 'admin')) return;
+
+  const actualizacion = {};
+  for (const campo of ['phCritico', 'phMastitis', 'rcs', 'ufc', 'temperatura']) {
+    if (req.body[campo] === undefined) continue;
+    const valor = Number(req.body[campo]);
+    if (!Number.isFinite(valor) || valor < 0) {
+      return res.status(400).json({ error: `${campo} debe ser un número mayor o igual a 0.` });
+    }
+    actualizacion[campo] = valor;
+  }
+
+  const proximo = { ...UMBRALES, ...actualizacion };
+  if (proximo.phCritico >= proximo.phMastitis || proximo.phMastitis > 14) {
+    return res.status(400).json({ error: 'El pH crítico debe ser menor que el pH de mastitis (máximo 14).' });
+  }
+
+  Object.assign(UMBRALES, proximo);
+  res.json(UMBRALES);
+});
+
+app.get('/api/usuarios', (req, res) => res.json(USUARIOS_DEMO));
+
+app.patch('/api/usuarios/:id', (req, res) => {
+  if (!exigirRol(req, res, 'admin')) return;
+
+  const usuario = USUARIOS_DEMO.find((u) => u.id === req.params.id);
+  if (!usuario) return res.status(404).json({ error: 'Usuario no encontrado.' });
+
+  const nuevoRol = normalizarRol(req.body.rol);
+  if (!['operador', 'supervisor', 'admin'].includes(nuevoRol)) {
+    return res.status(400).json({ error: 'Rol no válido.' });
+  }
+
+  usuario.rol = nuevoRol;
+  res.json(usuario);
+});
+
 // Rutas conservadas para que el frontend actual siga funcionando.
 app.post('/api/muestras', async (req, res, next) => {
   try {
@@ -539,7 +698,8 @@ app.post('/api/muestras', async (req, res, next) => {
       rcs = 0,
       ufc = 0,
       volumen_litros = VOLUMENES_POR_LOTE[lote] || 1000,
-      registrado_por = 'operador'
+      registrado_por = 'operador',
+      incidencia = ''
     } = req.body;
 
     const phNum = Number(ph === undefined ? valor_ph : ph);
@@ -576,6 +736,8 @@ app.post('/api/muestras', async (req, res, next) => {
       precio_litro: evaluacion.precio_litro,
       total_estimado: Math.round(evaluacion.precio_litro * volNum),
       volumen_litros: volNum,
+      incidencia: String(incidencia || '').trim(),
+      estado_lote: 'APROBADO',
       origen: 'manual',
       registrado_por,
       fecha: ahora

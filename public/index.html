@@ -251,7 +251,7 @@
   </header>
   <section class="page-heading">
     <div><div class="eyebrow">CONTROL DE CALIDAD</div><h1>Una mirada a tu producción<span>.</span></h1><p>Monitorea la calidad de tu leche y toma mejores decisiones.</p></div>
-    <a class="heading-action" href="#cardFormulario">+ Registrar muestra</a>
+    <a class="heading-action" id="headingAction" href="#cardFormulario">+ Registrar muestra</a>
   </section>
   <section class="overview" aria-label="Resumen de las muestras consultadas">
     <article class="summary-card"><div class="summary-label">Muestras registradas <span class="stat-icon" aria-hidden="true">▤</span></div><div class="summary-number" id="summaryCount">—</div><p>En el historial consultado</p></article>
@@ -282,6 +282,10 @@
           <label for="inputVol">Volumen (Litros)</label>
           <input type="number" min="1" id="inputVol" placeholder="Ej: 1000" required />
         </div>
+        <div class="form-group">
+          <label for="inputIncidencia">Incidencia (opcional)</label>
+          <input type="text" id="inputIncidencia" placeholder="Ej: Falla en el enfriamiento" />
+        </div>
         <button type="submit" class="btn-primary" style="width: 100%;">Guardar Muestra</button>
       </form>
     </div>
@@ -296,7 +300,7 @@
         </div>
       </div>
       <div class="table-wrap">
-        <table>
+        <table id="tablaHistorial">
           <thead>
             <tr>
               <th id="thCheck"><input type="checkbox" id="checkAll" aria-label="Seleccionar todas las muestras" /></th>
@@ -307,6 +311,7 @@
               <th>LITROS</th>
               <th>ORIGEN</th>
               <th>ESTADO</th>
+              <th id="thAccion" class="hidden">ACCIÓN</th>
             </tr>
           </thead>
           <tbody id="tbodyHistorial"></tbody>
@@ -355,11 +360,56 @@
     <h2>Centro de alertas de calidad</h2>
     <div id="listaAlertas">Sin alertas críticas.</div>
   </div>
+
+  <!-- Panel exclusivo del administrador -->
+  <div class="card hidden" id="cardAdmin">
+    <h2>Panel de administración</h2>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Pérdida estimada</div>
+        <div class="kpi-value" id="kpiPerdida">$0</div>
+        <div class="kpi-sub">Diferencia frente a $450 por litro</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Lotes rechazados</div>
+        <div class="kpi-value" id="kpiLotesRechazados">0</div>
+        <div class="kpi-sub">Con estado RECHAZADO</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Alertas por resolver</div>
+        <div class="kpi-value" id="kpiPendientes">0</div>
+        <div class="kpi-sub">Enviadas por el supervisor</div>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-top:18px;">
+      <div>
+        <h3 style="font-size:0.85rem; color:var(--primary); margin-bottom:10px;">Configuración de umbrales</h3>
+        <form id="formUmbrales">
+          <div class="form-group"><label for="inputPhCritico">pH crítico</label><input type="number" step="0.01" min="0" max="14" id="inputPhCritico" required /></div>
+          <div class="form-group"><label for="inputPhMastitis">pH mastitis</label><input type="number" step="0.01" min="0" max="14" id="inputPhMastitis" required /></div>
+          <div class="form-group"><label for="inputRcs">RCS (cel/mL)</label><input type="number" min="0" id="inputRcs" required /></div>
+          <div class="form-group"><label for="inputUfc">UFC (UFC/mL)</label><input type="number" min="0" id="inputUfc" required /></div>
+          <div class="form-group"><label for="inputTemperatura">Temperatura (°C)</label><input type="number" step="0.1" min="0" id="inputTemperatura" required /></div>
+          <button type="submit" class="btn-primary">Guardar umbrales</button>
+        </form>
+      </div>
+      <div>
+        <h3 style="font-size:0.85rem; color:var(--primary); margin-bottom:10px;">Gestión de usuarios</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>USUARIO</th><th>EMAIL</th><th>ROL</th></tr></thead>
+            <tbody id="tbodyUsuarios"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
   <footer>San Carlos <span>Calidad que se mide. Confianza que se construye.</span><span>Prototipo · datos de sensores simulados</span></footer>
   </main>
   <script>
     let chartInstance = null;
     let rolActual = 'admin';
+    let alertasActuales = [];
 
     const formatoCLP = (n) => '$' + Number(n).toLocaleString('es-CL');
     const feedback = (text) => { document.getElementById('feedback').textContent = text; };
@@ -371,39 +421,23 @@
     }
 
     function aplicarPermisosPorRol() {
-      const cardForm = document.getElementById('cardFormulario');
-      const cardGraf = document.getElementById('cardGrafico');
-      const cardPrec = document.getElementById('cardPrecios');
-      const cardAler = document.getElementById('cardAlertas');
-      const btnElim = document.getElementById('btnEliminar');
-      const thCheck = document.getElementById('thCheck');
-      const topGrid = document.getElementById('topGrid');
+      const visibles = {
+        cardFormulario: rolActual === 'admin' || rolActual === 'operador',
+        cardGrafico: rolActual === 'admin' || rolActual === 'supervisor',
+        cardPrecios: rolActual === 'admin',
+        cardAlertas: rolActual === 'admin' || rolActual === 'supervisor',
+        cardAdmin: rolActual === 'admin',
+        btnEliminar: rolActual === 'admin',
+        thCheck: rolActual === 'admin',
+        thAccion: rolActual === 'operador',
+        headingAction: rolActual !== 'supervisor'
+      };
 
-      if (rolActual === 'admin') {
-        cardForm.classList.remove('hidden');
-        cardGraf.classList.remove('hidden');
-        cardPrec.classList.remove('hidden');
-        cardAler.classList.remove('hidden');
-        btnElim.classList.remove('hidden');
-        thCheck.classList.remove('hidden');
-        topGrid.style.gridTemplateColumns = '320px 1fr';
-      } else if (rolActual === 'supervisor') {
-        cardForm.classList.add('hidden');
-        cardGraf.classList.remove('hidden');
-        cardPrec.classList.add('hidden');
-        cardAler.classList.remove('hidden');
-        btnElim.classList.add('hidden');
-        thCheck.classList.add('hidden');
-        topGrid.style.gridTemplateColumns = '1fr';
-      } else {
-        cardForm.classList.remove('hidden');
-        cardGraf.classList.add('hidden');
-        cardPrec.classList.add('hidden');
-        cardAler.classList.add('hidden');
-        btnElim.classList.add('hidden');
-        thCheck.classList.add('hidden');
-        topGrid.style.gridTemplateColumns = '320px 1fr';
+      for (const [id, visible] of Object.entries(visibles)) {
+        document.getElementById(id).classList.toggle('hidden', !visible);
       }
+      document.getElementById('topGrid').style.gridTemplateColumns =
+        visibles.cardFormulario ? '320px 1fr' : '1fr';
     }
 
     async function cargarLotes() {
@@ -417,21 +451,56 @@
 
     async function cargarDatos() {
       try {
-      const muestras = await request(`/api/muestras?rol=${rolActual}`);
-      const optimas = muestras.filter(m => m.estado === 'ÓPTIMO').length;
-      document.getElementById('summaryCount').textContent = muestras.length;
-      document.getElementById('summaryPh').textContent = muestras.length ? (muestras.reduce((s,m) => s + m.valor_ph, 0) / muestras.length).toFixed(2) : '—';
-      document.getElementById('summaryQuality').textContent = muestras.length ? Math.round(optimas / muestras.length * 100) + '%' : '—';
-      document.getElementById('summaryQualityNote').textContent = `${optimas} de ${muestras.length} muestras en estado óptimo`;
-      document.getElementById('summaryTotal').textContent = formatoCLP(muestras.reduce((s,m) => s + m.total_estimado, 0));
-      renderTabla(muestras);
-      renderGrafico(muestras);
-      renderPrecios(muestras[0]);
+        const muestras = await request(`/api/muestras?rol=${rolActual}`);
+        const optimas = muestras.filter(m => m.estado === 'ÓPTIMO').length;
+        document.getElementById('summaryCount').textContent = muestras.length;
+        document.getElementById('summaryPh').textContent = muestras.length ? (muestras.reduce((s,m) => s + m.valor_ph, 0) / muestras.length).toFixed(2) : '—';
+        document.getElementById('summaryQuality').textContent = muestras.length ? Math.round(optimas / muestras.length * 100) + '%' : '—';
+        document.getElementById('summaryQualityNote').textContent = `${optimas} de ${muestras.length} muestras en estado óptimo`;
+        document.getElementById('summaryTotal').textContent = formatoCLP(muestras.reduce((s,m) => s + m.total_estimado, 0));
+        renderTabla(muestras);
+        renderGrafico(muestras);
+        renderPrecios(muestras[0]);
 
-      const alertas = await request('/api/alertas');
-      renderAlertas(alertas);
-      feedback('Actualizado a las ' + new Date().toLocaleTimeString('es-CL'));
+        const urlAlertas = rolActual === 'supervisor' ? '/api/alertas/supervisor'
+          : rolActual === 'admin' ? '/api/alertas/admin' : '/api/alertas';
+        const alertas = await request(urlAlertas);
+        alertasActuales = alertas;
+        renderAlertas(alertas);
+        if (rolActual === 'admin') await cargarPanelAdmin(muestras, alertas);
+
+        feedback('Actualizado a las ' + new Date().toLocaleTimeString('es-CL'));
       } catch (err) { feedback(err.message); }
+    }
+
+    async function cargarPanelAdmin(muestras, alertas) {
+      const [lotes, config, usuarios] = await Promise.all([
+        request('/api/lotes'), request('/api/config'), request('/api/usuarios')
+      ]);
+      const perdida = muestras.reduce((sum, m) =>
+        sum + Math.max(0, 450 - Number(m.precio_litro || 0)) * Number(m.volumen_litros || 0), 0);
+      document.getElementById('kpiPerdida').textContent = formatoCLP(perdida);
+      document.getElementById('kpiLotesRechazados').textContent = lotes.filter(l => l.estado === 'RECHAZADO').length;
+      document.getElementById('kpiPendientes').textContent = alertas.length;
+
+      for (const [id, valor] of Object.entries({
+        inputPhCritico: config.phCritico,
+        inputPhMastitis: config.phMastitis,
+        inputRcs: config.rcs,
+        inputUfc: config.ufc,
+        inputTemperatura: config.temperatura
+      })) document.getElementById(id).value = valor;
+
+      document.getElementById('tbodyUsuarios').innerHTML = usuarios.map(u => `
+        <tr>
+          <td>${escapeHtml(u.nombre)}</td>
+          <td>${escapeHtml(u.email)}</td>
+          <td><select class="user-rol" data-id="${u.id}">
+            ${['operador', 'supervisor', 'admin'].map(r =>
+              `<option value="${r}"${u.rol === r ? ' selected' : ''}>${r}</option>`).join('')}
+          </select></td>
+        </tr>
+      `).join('');
     }
 
     function programarSiguienteLectura() {
@@ -452,8 +521,10 @@
 
     function renderTabla(muestras) {
       const tbody = document.getElementById('tbodyHistorial');
+      const columnas = [...document.querySelectorAll('#tablaHistorial thead th')]
+        .filter(th => !th.classList.contains('hidden')).length;
       if (!muestras.length) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No hay muestras registradas para este rol.</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="${columnas}" style="text-align:center;color:var(--muted);">No hay muestras registradas para este rol.</td></tr>`;
         return;
       }
 
@@ -461,6 +532,10 @@
         const badgeClass = m.valor_ph < 6.5 ? 'badge-crit' : (m.valor_ph <= 6.6 ? 'badge-warn' : 'badge-ok');
         const checkTd = rolActual === 'admin'
           ? `<td><input type="checkbox" class="row-check" value="${m._id}" aria-label="Seleccionar muestra" /></td>`
+          : '';
+        const esCritica = m.estado === 'CRÍTICO' || Number(m.valor_ph) < Number(document.getElementById('inputPhCritico').value || 6.5);
+        const accionTd = rolActual === 'operador'
+          ? `<td>${esCritica ? `<button class="btn-danger btn-separar" data-lote="${escapeHtml(m.lote)}">Separar lote</button>` : ''}</td>`
           : '';
         return `
           <tr>
@@ -472,6 +547,7 @@
             <td>${m.volumen_litros}</td>
             <td>${m.origen === 'sensor_mock' ? 'Sensor pH' : 'Manual'}</td>
             <td><span class="badge ${badgeClass}">${escapeHtml(m.estado)}</span></td>
+            ${accionTd}
           </tr>
         `;
       }).join('');
@@ -542,14 +618,26 @@
     function renderAlertas(alertas) {
       const cont = document.getElementById('listaAlertas');
       if (!alertas.length) {
-        cont.innerHTML = '<span style="color:var(--muted);">Sin alertas críticas.</span>';
+        cont.innerHTML = '<span style="color:var(--muted);">Sin alertas pendientes para este rol.</span>';
         return;
       }
-      cont.innerHTML = alertas.map(a => `
-        <div class="alert-item">
-          <strong>${new Date(a.fecha).toLocaleTimeString('es-CL')}</strong> — ${escapeHtml(a.mensaje)}
-        </div>
-      `).join('');
+      cont.innerHTML = alertas.map(a => {
+        let botones = '';
+        if (rolActual === 'supervisor') {
+          botones = `<button class="btn-primary btn-enviar" data-id="${a._id}">Enviar al Administrador</button>`;
+        } else if (rolActual === 'admin') {
+          botones = `
+            <button class="btn-danger btn-resolver" data-id="${a._id}" data-accion="RECHAZAR_LOTE">Rechazar lote</button>
+            <button class="btn-primary btn-resolver" data-id="${a._id}" data-accion="LLAMAR_LABORATORIO">Llamar a laboratorio</button>
+            <button class="btn-resolver" data-id="${a._id}" data-accion="IGNORAR">Ignorar</button>`;
+        }
+        return `
+          <div class="alert-item">
+            <div><strong>${new Date(a.fecha).toLocaleTimeString('es-CL')}</strong> — ${escapeHtml(a.mensaje)}</div>
+            ${botones ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">${botones}</div>` : ''}
+          </div>
+        `;
+      }).join('');
     }
 
     document.getElementById('rolSelect').addEventListener('change', (e) => {
@@ -565,6 +653,7 @@
         valor_ph: document.getElementById('inputPh').value,
         temperatura: document.getElementById('inputTemp').value,
         volumen_litros: document.getElementById('inputVol').value,
+        incidencia: document.getElementById('inputIncidencia').value.trim(),
         registrado_por: rolActual === 'operador' ? 'operador' : 'admin'
       };
       const button = e.target.querySelector('button');
@@ -604,6 +693,80 @@
       document.getElementById('checkAll').checked = false;
       cargarDatos();
       } catch (err) { feedback(err.message); }
+    });
+
+    document.getElementById('tbodyHistorial').addEventListener('click', async (e) => {
+      const boton = e.target.closest('.btn-separar');
+      if (!boton) return;
+      try {
+        await request(`/api/lotes/${encodeURIComponent(boton.dataset.lote)}/separar`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rol: 'operador' })
+        });
+        feedback(`Lote ${boton.dataset.lote} separado correctamente.`);
+        cargarDatos();
+      } catch (err) { feedback(err.message); }
+    });
+
+    document.getElementById('listaAlertas').addEventListener('click', async (e) => {
+      const enviar = e.target.closest('.btn-enviar');
+      const resolver = e.target.closest('.btn-resolver');
+      if (!enviar && !resolver) return;
+      try {
+        if (enviar) {
+          await request(`/api/alertas/${enviar.dataset.id}/enviar`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rol: 'supervisor' })
+          });
+          feedback('Alerta enviada al administrador.');
+        } else {
+          await request(`/api/alertas/${resolver.dataset.id}/resolver`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rol: 'admin', accion: resolver.dataset.accion })
+          });
+          feedback(`Alerta resuelta: ${resolver.dataset.accion}.`);
+        }
+        cargarDatos();
+      } catch (err) { feedback(err.message); }
+    });
+
+    document.getElementById('formUmbrales').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await request('/api/config', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rolSolicitante: 'admin',
+            phCritico: document.getElementById('inputPhCritico').value,
+            phMastitis: document.getElementById('inputPhMastitis').value,
+            rcs: document.getElementById('inputRcs').value,
+            ufc: document.getElementById('inputUfc').value,
+            temperatura: document.getElementById('inputTemperatura').value
+          })
+        });
+        feedback('Umbrales actualizados.');
+        cargarDatos();
+      } catch (err) { feedback(err.message); }
+    });
+
+    document.getElementById('tbodyUsuarios').addEventListener('change', async (e) => {
+      const select = e.target.closest('.user-rol');
+      if (!select) return;
+      try {
+        await request(`/api/usuarios/${select.dataset.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rolSolicitante: 'admin', rol: select.value })
+        });
+        feedback(`Rol de ${select.dataset.id} actualizado a ${select.value}.`);
+      } catch (err) {
+        feedback(err.message);
+        cargarDatos();
+      }
     });
 
     // Inicio
