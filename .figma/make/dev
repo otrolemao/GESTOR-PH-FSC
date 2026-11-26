@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+: "${PORT:?Figma must provide PORT}"
+exec node node_modules/nodemon/bin/nodemon.js --watch api --watch public --ext js,json,html,css api/index.js
