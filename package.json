@@ -1,8 +1,10 @@
 {
-  "name": "fundo-san-carlos-mongo-mock",
+  "name": "fundo-san-carlos-mongodb",
   "version": "1.0.0",
+  "description": "Sistema de Gestión de Calidad de Leche con MongoDB Atlas y Vercel",
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "mongoose": "^8.8.0"
   }
 }

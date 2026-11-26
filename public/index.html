@@ -7,16 +7,16 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <style>
     :root {
-      --bg: #f4f7fa;          /* Blanco lácteo suave */
-      --panel: #ffffff;       /* Blanco puro para tarjetas */
-      --border: #e2e8f0;      /* Borde gris limpio */
-      --text: #1e293b;        /* Texto oscuro legible */
-      --muted: #64748b;       /* Texto secundario */
-      --primary: #0284c7;     /* Azul lechería */
+      --bg: #f4f7fa;
+      --panel: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #0284c7;
       --primary-hover: #0369a1;
-      --green: #16a34a;       /* Verde pradera (Óptimo) */
-      --yellow: #d97706;      /* Ámbar (Atención) */
-      --red: #dc2626;         /* Rojo (Crítico) */
+      --green: #16a34a;
+      --yellow: #d97706;
+      --red: #dc2626;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -42,7 +42,6 @@
     }
 
     .brand {
-      font-family: 'Segoe UI', system-ui, sans-serif;
       font-size: 1.1rem;
       letter-spacing: 0.5px;
       font-weight: 800;
@@ -244,11 +243,7 @@
       <form id="formMuestra">
         <div class="form-group">
           <label>Lote / Estanque</label>
-          <select id="inputLote">
-            <option value="ESTANQUE-A">ESTANQUE-A</option>
-            <option value="ESTANQUE-B">ESTANQUE-B</option>
-            <option value="CAMION-01">CAMION-01</option>
-          </select>
+          <select id="inputLote" required></select>
         </div>
         <div class="form-group">
           <label>Valor de pH (0 - 14)</label>
@@ -332,7 +327,7 @@
 
   <!-- Alertas MongoDB -->
   <div class="card" id="cardAlertas">
-    <h2>Alertas Críticas Registradas (Colección MongoDB: alertas)</h2>
+    <h2>Alertas Críticas Registradas (MongoDB)</h2>
     <div id="listaAlertas">Sin alertas críticas.</div>
   </div>
 
@@ -378,6 +373,15 @@
       }
     }
 
+    async function cargarLotes() {
+      const res = await fetch('/api/lotes');
+      const lotes = await res.json();
+      const select = document.getElementById('inputLote');
+      select.innerHTML = lotes.map(l =>
+        `<option value="${l.codigo}">${l.codigo} — ${l.descripcion}</option>`
+      ).join('');
+    }
+
     async function cargarDatos() {
       const resM = await fetch(`/api/muestras?rol=${rolActual}`);
       const muestras = await resM.json();
@@ -391,10 +395,9 @@
       renderAlertas(alertas);
     }
 
-    // Genera una lectura aleatoria automáticamente cada ~5 minutos (entre 4.5 y 5.5 min)
     function programarSiguienteLectura() {
-      const minMs = 4.5 * 60 * 1000; // 4 min 30 seg
-      const maxMs = 5.5 * 60 * 1000; // 5 min 30 seg
+      const minMs = 4.5 * 60 * 1000;
+      const maxMs = 5.5 * 60 * 1000;
       const esperaMs = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
 
       setTimeout(async () => {
@@ -506,7 +509,6 @@
       `).join('');
     }
 
-    // Eventos
     document.getElementById('rolSelect').addEventListener('change', (e) => {
       rolActual = e.target.value;
       aplicarPermisosPorRol();
@@ -556,7 +558,7 @@
 
     // Inicio
     aplicarPermisosPorRol();
-    cargarDatos();
+    cargarLotes().then(cargarDatos);
     programarSiguienteLectura();
   </script>
 </body>
