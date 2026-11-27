@@ -7,23 +7,29 @@ const mongoose = require('mongoose');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const publicDir = path.join(__dirname, '..', 'public');
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use(express.static(publicDir));
 
 // ==========================================
 // 1. CONFIGURACIÓN DE SENSORES Y UMBRALES
 // ==========================================
-const LOTES = ['ESTANQUE-A', 'ESTANQUE-B'];
-const TIPOS_SENSOR = ['pH', 'temperatura', 'RCS', 'UFC'];
-const TIPOS_TIEMPO_REAL = ['pH', 'temperatura'];
-const TIPOS_LABORATORIO = ['RCS', 'UFC'];
+const LOTES_INICIALES = [
+  { codigo: 'ESTANQUE-A', descripcion: 'Estanque de frío principal', capacidad_litros: 2000 },
+  { codigo: 'ESTANQUE-B', descripcion: 'Estanque de frío secundario', capacidad_litros: 1500 }
+];
+const TIPOS_SENSOR = ['pH', 'temperatura', 'conductividad', 'RCS', 'UFC', 'proteina'];
+const TIPOS_TIEMPO_REAL = ['pH', 'temperatura', 'conductividad'];
+const TIPOS_LABORATORIO = ['RCS', 'UFC', 'proteina'];
 const UNIDADES = {
   pH: 'pH',
   temperatura: '°C',
+  conductividad: 'mS/cm',
   RCS: 'cel/mL',
-  UFC: 'UFC/mL'
+  UFC: 'UFC/mL',
+  proteina: '%'
 };
 const VOLUMENES_POR_LOTE = {
   'ESTANQUE-A': 1000,
@@ -34,7 +40,9 @@ const UMBRALES = {
   phMastitis: 6.9,
   rcs: 200000,
   ufc: 100000,
-  temperatura: 6
+  temperatura: 6,
+  conductividad: 5.5,
+  proteina: 3.1
 };
 const ESTADOS_LOTE = ['APROBADO', 'RECHAZADO', 'EN_REVISION'];
 const ACCIONES_ALERTA = ['RECHAZAR_LOTE', 'LLAMAR_LABORATORIO', 'IGNORAR'];
@@ -50,7 +58,7 @@ const USUARIOS_DEMO = [
 const sensorSchema = new mongoose.Schema({
   sensorId: { type: String, required: true, unique: true },
   tipo: { type: String, required: true, enum: TIPOS_SENSOR },
-  ubicacion: { type: String, required: true, enum: LOTES },
+  ubicacion: { type: String, required: true },
   activo: { type: Boolean, default: true }
 });
 
@@ -63,24 +71,24 @@ const lecturaSchema = new mongoose.Schema({
 });
 
 const muestraSchema = new mongoose.Schema({
-  lote: { type: String, required: true, enum: LOTES, default: 'ESTANQUE-A' },
+  lote: { type: String, required: true, default: 'ESTANQUE-A' },
   ph: { type: Number, required: true, min: 0, max: 14 },
   temperatura: { type: Number, required: true },
+  conductividad: { type: Number, default: 4.8, min: 0 },
   rcs: { type: Number, default: 0, min: 0 },
   ufc: { type: Number, default: 0, min: 0 },
+  proteina: { type: Number, default: 3.35, min: 0 },
   estado: { type: String, required: true },
   incidencia: { type: String, trim: true },
   estado_lote: { type: String, enum: ['APROBADO', 'RECHAZADO'], default: 'APROBADO' },
   precio_litro: { type: Number, required: true },
   total_estimado: { type: Number, required: true },
   fecha: { type: Date, default: Date.now, index: true },
-  // Campos conservados para no romper el frontend actual.
   volumen_litros: { type: Number, default: 1000, min: 1 },
   origen: { type: String, enum: ['manual', 'sensor_mock'], default: 'sensor_mock' },
   registrado_por: { type: String, default: 'sensor_esp8266_mock' }
 }, { toJSON: { virtuals: true }, toObject: { virtuals: true } });
 
-// El frontend actual lee `valor_ph`; se expone como virtual del campo `ph`.
 muestraSchema.virtual('valor_ph').get(function () {
   return this.ph;
 });
@@ -88,7 +96,7 @@ muestraSchema.virtual('valor_ph').get(function () {
 const alertaSchema = new mongoose.Schema({
   muestra_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Muestra', required: true },
   tipo: { type: String, required: true },
-  parametro: { type: String, enum: ['pH', 'temperatura', 'RCS', 'UFC'], default: 'pH' },
+  parametro: { type: String, enum: ['pH', 'temperatura', 'conductividad', 'RCS', 'UFC', 'proteina'], default: 'pH' },
   unidad: { type: String },
   mensaje: { type: String, required: true },
   severidad: {
@@ -115,7 +123,7 @@ const alertaSchema = new mongoose.Schema({
 const loteSchema = new mongoose.Schema({
   codigo: { type: String, required: true, unique: true },
   descripcion: { type: String, required: true },
-  capacidad_litros: { type: Number, required: true },
+  capacidad_litros: { type: Number, required: true, min: 1 },
   activo: { type: Boolean, default: true },
   estado: { type: String, enum: ESTADOS_LOTE, default: 'APROBADO' },
   fecha_creacion: { type: Date, default: Date.now }
@@ -127,7 +135,9 @@ const configSchema = new mongoose.Schema({
   phMastitis: { type: Number, required: true },
   rcs: { type: Number, required: true },
   ufc: { type: Number, required: true },
-  temperatura: { type: Number, required: true }
+  temperatura: { type: Number, required: true },
+  conductividad: { type: Number, default: 5.5 },
+  proteina: { type: Number, default: 3.1 }
 });
 
 const Sensor = mongoose.models.Sensor || mongoose.model('Sensor', sensorSchema);
@@ -140,11 +150,13 @@ const Config = mongoose.models.Config || mongoose.model('Config', configSchema);
 // ==========================================
 // 3. LÓGICA DE CALIDAD
 // ==========================================
-function evaluarCalidad(ph, temperatura, rcs, ufc) {
+function evaluarCalidad(ph, temperatura, rcs, ufc, conductividad, proteina) {
   const phNum = Number(ph);
   const tempNum = Number(temperatura);
   const rcsNum = Number(rcs || 0);
   const ufcNum = Number(ufc || 0);
+  const condNum = conductividad === undefined || conductividad === null ? null : Number(conductividad);
+  const protNum = proteina === undefined || proteina === null ? null : Number(proteina);
   const alertas = [];
 
   let estado = 'ÓPTIMO';
@@ -220,6 +232,32 @@ function evaluarCalidad(ph, temperatura, rcs, ufc) {
     });
   }
 
+  if (condNum !== null && Number.isFinite(condNum) && condNum > UMBRALES.conductividad) {
+    alertas.push({
+      tipo: 'alerta_conductividad',
+      parametro: 'conductividad',
+      unidad: 'mS/cm',
+      mensaje: 'Conductividad elevada',
+      detalle: `Conductividad ${condNum.toFixed(2)} mS/cm (límite ${UMBRALES.conductividad} mS/cm)`,
+      severidad: 'media',
+      valor_observado: condNum,
+      umbral: UMBRALES.conductividad
+    });
+  }
+
+  if (protNum !== null && Number.isFinite(protNum) && protNum > 0 && protNum < UMBRALES.proteina) {
+    alertas.push({
+      tipo: 'alerta_proteina',
+      parametro: 'proteina',
+      unidad: '%',
+      mensaje: 'Proteína bajo mínimo óptimo',
+      detalle: `Proteína ${protNum.toFixed(2)}% (mínimo ${UMBRALES.proteina}%)`,
+      severidad: 'media',
+      valor_observado: protNum,
+      umbral: UMBRALES.proteina
+    });
+  }
+
   return { estado, precio_litro, alertas };
 }
 
@@ -251,15 +289,19 @@ async function cargarUmbrales() {
     phMastitis: doc.phMastitis,
     rcs: doc.rcs,
     ufc: doc.ufc,
-    temperatura: doc.temperatura
+    temperatura: doc.temperatura,
+    conductividad: doc.conductividad ?? UMBRALES.conductividad,
+    proteina: doc.proteina ?? UMBRALES.proteina
   });
 }
 
 function umbralMedicion(tipo) {
   if (tipo === 'pH') return { critico: UMBRALES.phCritico, mastitis: UMBRALES.phMastitis };
   if (tipo === 'temperatura') return UMBRALES.temperatura;
+  if (tipo === 'conductividad') return UMBRALES.conductividad;
   if (tipo === 'RCS') return UMBRALES.rcs;
   if (tipo === 'UFC') return UMBRALES.ufc;
+  if (tipo === 'proteina') return UMBRALES.proteina;
   return null;
 }
 
@@ -273,6 +315,7 @@ function clasificarMedicion(tipo, valor) {
   }
   const umbral = umbralMedicion(tipo);
   if (umbral === null) return 'SIN_DATOS';
+  if (tipo === 'proteina') return n < umbral ? 'ALERTA' : 'NORMAL';
   return n > umbral ? 'ALERTA' : 'NORMAL';
 }
 
@@ -292,6 +335,11 @@ function generarValor(tipo) {
     if (r < 0.78) return +(5.2 + Math.random() * 1.8).toFixed(1);
     return +(7.0 + Math.random() * 3.5).toFixed(1);
   }
+  if (tipo === 'conductividad') {
+    return r < 0.8
+      ? +(4.3 + Math.random() * 0.9).toFixed(2)
+      : +(5.6 + Math.random() * 1.2).toFixed(2);
+  }
   if (tipo === 'RCS') {
     return r < 0.8
       ? Math.round(60000 + Math.random() * 120000)
@@ -302,12 +350,21 @@ function generarValor(tipo) {
       ? Math.round(10000 + Math.random() * 70000)
       : Math.round(110000 + Math.random() * 140000);
   }
+  if (tipo === 'proteina') {
+    return r < 0.8
+      ? +(3.20 + Math.random() * 0.45).toFixed(2)
+      : +(2.78 + Math.random() * 0.28).toFixed(2);
+  }
   throw new Error(`Tipo de sensor desconocido: ${tipo}`);
 }
 
-async function asegurarSensores() {
+async function asegurarSensores(codigosObjetivo = null) {
+  const codigos = Array.isArray(codigosObjetivo)
+    ? codigosObjetivo
+    : (await Lote.find({ activo: true }).select('codigo')).map((l) => l.codigo);
+
   const operaciones = [];
-  for (const lote of LOTES) {
+  for (const lote of codigos) {
     for (const tipo of TIPOS_SENSOR) {
       const sensorId = `${tipo.toUpperCase()}-${lote}`;
       operaciones.push({
@@ -319,11 +376,14 @@ async function asegurarSensores() {
       });
     }
   }
-  await Sensor.bulkWrite(operaciones);
+  if (operaciones.length) await Sensor.bulkWrite(operaciones);
   return Sensor.find().sort({ sensorId: 1 });
 }
 
 async function registrarLecturas(tipos) {
+  const lotesActivos = await Lote.find({ activo: true }).sort({ codigo: 1 });
+  if (!lotesActivos.length) return { lecturas: [], muestras: [], alertas: [] };
+
   const sensoresActivos = await Sensor.find({ activo: true });
   const sensoresObjetivo = sensoresActivos.filter((s) => tipos.includes(s.tipo));
   if (!sensoresObjetivo.length) return { lecturas: [], muestras: [], alertas: [] };
@@ -346,7 +406,8 @@ async function registrarLecturas(tipos) {
   const muestras = [];
   const alertas = [];
 
-  for (const lote of LOTES) {
+  for (const loteDoc of lotesActivos) {
+    const lote = loteDoc.codigo;
     const valorDe = (tipo) => {
       const sensor = sensoresActivos.find((s) => s.ubicacion === lote && s.tipo === tipo);
       return sensor && ultimasPorSensor.has(sensor.sensorId)
@@ -358,17 +419,21 @@ async function registrarLecturas(tipos) {
     const temperatura = valorDe('temperatura');
     if (ph === null || temperatura === null) continue;
 
+    const conductividad = valorDe('conductividad') ?? generarValor('conductividad');
     const rcs = valorDe('RCS');
     const ufc = valorDe('UFC');
-    const volumen_litros = VOLUMENES_POR_LOTE[lote];
-    const evaluacion = evaluarCalidad(ph, temperatura, rcs, ufc);
+    const proteina = valorDe('proteina') ?? generarValor('proteina');
+    const volumen_litros = VOLUMENES_POR_LOTE[lote] || Math.round(loteDoc.capacidad_litros * 0.5) || 1000;
+    const evaluacion = evaluarCalidad(ph, temperatura, rcs, ufc, conductividad, proteina);
 
     const muestra = await Muestra.create({
       lote,
       ph,
       temperatura,
+      conductividad,
       rcs: rcs === null ? 0 : rcs,
       ufc: ufc === null ? 0 : ufc,
+      proteina,
       estado: evaluacion.estado,
       precio_litro: evaluacion.precio_litro,
       total_estimado: Math.round(evaluacion.precio_litro * volumen_litros),
@@ -390,7 +455,7 @@ let intervalosSimulacion = [];
 let simulacionIniciada = false;
 
 function iniciarSimulacion() {
-  if (simulacionIniciada) return;
+  if (simulacionIniciada || process.env.VERCEL) return;
   simulacionIniciada = true;
 
   const crearIntervalo = (tipos, etiqueta, periodo) => {
@@ -410,7 +475,7 @@ function iniciarSimulacion() {
 
   crearIntervalo(TIPOS_TIEMPO_REAL, 'de sensores (10s)', 10000);
   crearIntervalo(TIPOS_LABORATORIO, 'de laboratorio (60s)', 60000);
-  console.log('Simulador iniciado: pH/temperatura cada 10s, RCS/UFC cada 60s.');
+  console.log('Simulador iniciado: tiempo real cada 10s, laboratorio cada 60s.');
 }
 
 function detenerSimulacion() {
@@ -420,43 +485,45 @@ function detenerSimulacion() {
 }
 
 // ==========================================
-// 5. CONEXIÓN A MONGODB (MEMORIA EN DEV)
+// 5. CONEXIÓN A MONGODB ATLAS
 // ==========================================
 let mongoServer = null;
 let conexionEnCurso = null;
 
 async function asegurarDatosIniciales() {
   await cargarUmbrales();
-  const sensores = await asegurarSensores();
 
   if (await Lote.countDocuments() === 0) {
-    await Lote.insertMany([
-      { codigo: 'ESTANQUE-A', descripcion: 'Estanque de frío principal', capacidad_litros: 2000 },
-      { codigo: 'ESTANQUE-B', descripcion: 'Estanque de frío secundario', capacidad_litros: 1500 }
-    ]);
+    await Lote.insertMany(LOTES_INICIALES);
   }
 
+  const sensores = await asegurarSensores();
+
   const base = [
-    { lote: 'ESTANQUE-A', ph: 6.78, temperatura: 4.1, rcs: 120000, ufc: 25000, offsetMin: 30 },
-    { lote: 'ESTANQUE-A', ph: 6.72, temperatura: 4.3, rcs: 95000, ufc: 18000, offsetMin: 25 },
-    { lote: 'ESTANQUE-B', ph: 6.55, temperatura: 5.8, rcs: 150000, ufc: 45000, offsetMin: 20 },
-    { lote: 'ESTANQUE-B', ph: 6.24, temperatura: 8.2, rcs: 210000, ufc: 120000, offsetMin: 15 },
-    { lote: 'ESTANQUE-A', ph: 6.92, temperatura: 6.4, rcs: 90000, ufc: 30000, offsetMin: 5 }
+    { lote: 'ESTANQUE-A', ph: 6.78, temperatura: 4.1, conductividad: 4.62, rcs: 120000, ufc: 25000, proteina: 3.44, offsetMin: 30 },
+    { lote: 'ESTANQUE-A', ph: 6.72, temperatura: 4.3, conductividad: 4.85, rcs: 95000, ufc: 18000, proteina: 3.38, offsetMin: 25 },
+    { lote: 'ESTANQUE-B', ph: 6.55, temperatura: 5.8, conductividad: 5.35, rcs: 150000, ufc: 45000, proteina: 3.18, offsetMin: 20 },
+    { lote: 'ESTANQUE-B', ph: 6.24, temperatura: 8.2, conductividad: 6.25, rcs: 210000, ufc: 120000, proteina: 2.95, offsetMin: 15 },
+    { lote: 'ESTANQUE-A', ph: 6.92, temperatura: 6.4, conductividad: 5.75, rcs: 90000, ufc: 30000, proteina: 3.31, offsetMin: 5 }
   ];
 
   if (await Muestra.countDocuments() === 0) {
     const ahora = Date.now();
     for (const item of base) {
-      const volumen_litros = VOLUMENES_POR_LOTE[item.lote];
-      const evaluacion = evaluarCalidad(item.ph, item.temperatura, item.rcs, item.ufc);
+      const volumen_litros = VOLUMENES_POR_LOTE[item.lote] || 1000;
+      const evaluacion = evaluarCalidad(
+        item.ph, item.temperatura, item.rcs, item.ufc, item.conductividad, item.proteina
+      );
       const fecha = new Date(ahora - item.offsetMin * 60000);
 
       const muestra = await Muestra.create({
         lote: item.lote,
         ph: item.ph,
         temperatura: item.temperatura,
+        conductividad: item.conductividad,
         rcs: item.rcs,
         ufc: item.ufc,
+        proteina: item.proteina,
         estado: evaluacion.estado,
         precio_litro: evaluacion.precio_litro,
         total_estimado: Math.round(evaluacion.precio_litro * volumen_litros),
@@ -477,15 +544,19 @@ async function asegurarDatosIniciales() {
       if (!porLote.has(item.lote)) porLote.set(item.lote, item);
     }
     await Lectura.create(sensores.map((sensor) => {
-      const referencia = porLote.get(sensor.ubicacion) || base[0];
-      const valor = sensor.tipo === 'pH' ? referencia.ph
-        : sensor.tipo === 'temperatura' ? referencia.temperatura
-          : sensor.tipo === 'RCS' ? referencia.rcs
-            : referencia.ufc;
+      const ref = porLote.get(sensor.ubicacion) || base[0];
+      const valores = {
+        pH: ref.ph,
+        temperatura: ref.temperatura,
+        conductividad: ref.conductividad,
+        RCS: ref.rcs,
+        UFC: ref.ufc,
+        proteina: ref.proteina
+      };
       return {
         sensorId: sensor.sensorId,
         tipo: sensor.tipo,
-        valor,
+        valor: valores[sensor.tipo],
         unidad: UNIDADES[sensor.tipo],
         fecha: ahora
       };
@@ -499,8 +570,11 @@ async function conectarDB() {
 
   conexionEnCurso = (async () => {
     if (process.env.MONGODB_URI) {
-      await mongoose.connect(process.env.MONGODB_URI);
-      console.log('MongoDB conectado mediante MONGODB_URI (Atlas u otra instancia).');
+      await mongoose.connect(process.env.MONGODB_URI, {
+        bufferCommands: false,
+        serverSelectionTimeoutMS: 8000
+      });
+      console.log('MongoDB conectado mediante MONGODB_URI.');
     } else if (process.env.VERCEL) {
       throw new Error('Falta la variable de entorno MONGODB_URI en Vercel.');
     } else {
@@ -512,7 +586,7 @@ async function conectarDB() {
     }
 
     await asegurarDatosIniciales();
-    iniciarSimulacion();
+    if (!process.env.VERCEL) iniciarSimulacion();
   })();
 
   try {
@@ -558,6 +632,50 @@ app.use('/api', async (req, res, next) => {
 app.get('/api/lotes', async (req, res, next) => {
   try {
     res.json(await Lote.find({ activo: true }).sort({ codigo: 1 }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Crear nuevo estanque (solo administrador)
+app.post('/api/lotes', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'admin')) return;
+
+    const codigoNorm = String(req.body.codigo || '')
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, '-');
+    const descNorm = String(req.body.descripcion || '').trim();
+    const capNum = Number(req.body.capacidad_litros);
+
+    if (!codigoNorm || codigoNorm.length < 2) {
+      return res.status(400).json({ error: 'Debes ingresar un código válido para el estanque (ej: ESTANQUE-C).' });
+    }
+    if (!descNorm) {
+      return res.status(400).json({ error: 'Debes ingresar una descripción para el estanque.' });
+    }
+    if (!Number.isFinite(capNum) || capNum <= 0) {
+      return res.status(400).json({ error: 'La capacidad en litros debe ser un número mayor a 0.' });
+    }
+
+    const existente = await Lote.findOne({ codigo: codigoNorm });
+    if (existente) {
+      return res.status(409).json({ error: `Ya existe un estanque con el código ${codigoNorm}.` });
+    }
+
+    const nuevoLote = await Lote.create({
+      codigo: codigoNorm,
+      descripcion: descNorm,
+      capacidad_litros: Math.round(capNum),
+      activo: true,
+      estado: 'APROBADO'
+    });
+
+    // Crea automáticamente los 6 sensores simulados para el nuevo estanque
+    await asegurarSensores([nuevoLote.codigo]);
+
+    res.status(201).json(nuevoLote);
   } catch (err) {
     next(err);
   }
@@ -634,8 +752,10 @@ app.get('/api/registros', async (req, res, next) => {
       for (const [tipo, valor] of Object.entries({
         pH: muestra.ph,
         temperatura: muestra.temperatura,
+        conductividad: muestra.conductividad,
         RCS: muestra.rcs,
-        UFC: muestra.ufc
+        UFC: muestra.ufc,
+        proteina: muestra.proteina
       })) {
         if (valor === undefined || valor === null) continue;
         registros.push({
@@ -877,7 +997,9 @@ app.get('/api/config', async (req, res, next) => {
           phMastitis: doc.phMastitis,
           rcs: doc.rcs,
           ufc: doc.ufc,
-          temperatura: doc.temperatura
+          temperatura: doc.temperatura,
+          conductividad: doc.conductividad ?? UMBRALES.conductividad,
+          proteina: doc.proteina ?? UMBRALES.proteina
         }
       : UMBRALES;
     res.json(valores);
@@ -891,7 +1013,7 @@ app.patch('/api/config', async (req, res, next) => {
     if (!exigirRol(req, res, 'admin')) return;
 
     const actualizacion = {};
-    for (const campo of ['phCritico', 'phMastitis', 'rcs', 'ufc', 'temperatura']) {
+    for (const campo of ['phCritico', 'phMastitis', 'rcs', 'ufc', 'temperatura', 'conductividad', 'proteina']) {
       if (req.body[campo] === undefined) continue;
       const valor = Number(req.body[campo]);
       if (!Number.isFinite(valor) || valor < 0) {
@@ -914,7 +1036,9 @@ app.patch('/api/config', async (req, res, next) => {
           phMastitis: proximo.phMastitis,
           rcs: proximo.rcs,
           ufc: proximo.ufc,
-          temperatura: proximo.temperatura
+          temperatura: proximo.temperatura,
+          conductividad: proximo.conductividad,
+          proteina: proximo.proteina
         }
       },
       { upsert: true }
@@ -942,7 +1066,6 @@ app.patch('/api/usuarios/:id', (req, res) => {
   res.json(usuario);
 });
 
-// Rutas conservadas para que el frontend actual siga funcionando.
 app.post('/api/muestras', async (req, res, next) => {
   try {
     const {
@@ -950,24 +1073,30 @@ app.post('/api/muestras', async (req, res, next) => {
       valor_ph,
       ph,
       temperatura,
-      rcs = 0,
-      ufc = 0,
-      volumen_litros = VOLUMENES_POR_LOTE[lote] || 1000,
+      conductividad,
+      rcs,
+      ufc,
+      proteina,
+      volumen_litros,
       registrado_por = 'operador',
       incidencia = ''
     } = req.body;
 
+    const loteDoc = await Lote.findOne({ codigo: lote, activo: true });
+    if (!loteDoc) {
+      return res.status(400).json({ error: 'Lote o estanque no válido.' });
+    }
+
     const phNum = Number(ph === undefined ? valor_ph : ph);
     const tempNum = Number(temperatura);
-    const volNum = Number(volumen_litros);
-    const rcsNum = Number(rcs);
-    const ufcNum = Number(ufc);
+    const volNum = Number(volumen_litros ?? VOLUMENES_POR_LOTE[lote] ?? loteDoc.capacidad_litros ?? 1000);
+    const condNum = conductividad === undefined || conductividad === '' ? generarValor('conductividad') : Number(conductividad);
+    const rcsNum = rcs === undefined || rcs === '' ? generarValor('RCS') : Number(rcs);
+    const ufcNum = ufc === undefined || ufc === '' ? generarValor('UFC') : Number(ufc);
+    const protNum = proteina === undefined || proteina === '' ? generarValor('proteina') : Number(proteina);
 
     if (!Number.isFinite(phNum) || phNum < 0 || phNum > 14) {
       return res.status(400).json({ error: 'El pH debe ser un número entre 0 y 14.' });
-    }
-    if (!LOTES.includes(lote)) {
-      return res.status(400).json({ error: 'Lote no válido.' });
     }
     if (!Number.isFinite(tempNum)) {
       return res.status(400).json({ error: 'La temperatura debe ser un valor numérico.' });
@@ -978,15 +1107,20 @@ app.post('/api/muestras', async (req, res, next) => {
     if (!Number.isFinite(rcsNum) || rcsNum < 0 || !Number.isFinite(ufcNum) || ufcNum < 0) {
       return res.status(400).json({ error: 'RCS y UFC deben ser números mayores o iguales a 0.' });
     }
+    if (!Number.isFinite(condNum) || condNum < 0 || !Number.isFinite(protNum) || protNum < 0) {
+      return res.status(400).json({ error: 'Conductividad y proteína deben ser números mayores o iguales a 0.' });
+    }
 
-    const evaluacion = evaluarCalidad(phNum, tempNum, rcsNum, ufcNum);
+    const evaluacion = evaluarCalidad(phNum, tempNum, rcsNum, ufcNum, condNum, protNum);
     const ahora = new Date();
     const muestra = await Muestra.create({
-      lote,
+      lote: loteDoc.codigo,
       ph: +phNum.toFixed(2),
       temperatura: +tempNum.toFixed(1),
+      conductividad: +condNum.toFixed(2),
       rcs: rcsNum,
       ufc: ufcNum,
+      proteina: +protNum.toFixed(2),
       estado: evaluacion.estado,
       precio_litro: evaluacion.precio_litro,
       total_estimado: Math.round(evaluacion.precio_litro * volNum),
@@ -1021,12 +1155,16 @@ app.delete('/api/muestras', async (req, res, next) => {
   }
 });
 
+app.get('/', (req, res) => {
+  res.sendFile(path.join(publicDir, 'index.html'));
+});
+
 app.use((err, req, res, next) => {
   console.error(err);
   if (err.name === 'ValidationError' || err.name === 'CastError') {
     return res.status(400).json({ error: err.message });
   }
-  res.status(500).json({ error: 'Error interno del servidor.' });
+  res.status(500).json({ error: err.message || 'Error interno del servidor.' });
 });
 
 // ==========================================

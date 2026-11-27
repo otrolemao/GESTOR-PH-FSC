@@ -216,6 +216,54 @@
       font-size: 0.85rem;
       border-radius: 6px;
     }
+
+    /* Grilla para los 5 gráficos de tendencia respetando el estilo actual */
+    .tendencias-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .tendencias-grid { grid-template-columns: 1fr; }
+    }
+    .tendencia-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: var(--panel);
+    }
+    .tendencia-full {
+      grid-column: 1 / -1;
+    }
+    .tendencia-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .tendencia-head h3 {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .tendencia-val {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .tendencia-canvas {
+      position: relative;
+      height: 220px;
+      width: 100%;
+    }
   </style>
   <link rel="stylesheet" href="/design.css" />
 </head>
@@ -224,18 +272,19 @@
     <a class="sidebar-brand" href="#inicio"><span class="brand-symbol" aria-hidden="true">S<span>C</span></span><span>San Carlos<small>GESTIÓN LECHERA</small></span></a>
     <div class="nav-caption">ESPACIO DE TRABAJO</div>
     <nav>
-      <a class="nav-active" href="#inicio"><span aria-hidden="true">▦</span> Vista general</a>
-      <a href="#topGrid"><span aria-hidden="true">≡</span> Muestras de calidad</a>
-      <a href="#cardGrafico"><span aria-hidden="true">↗</span> Tendencias de pH</a>
-      <a href="#cardPrecios"><span aria-hidden="true">$</span> Valorización</a>
-      <a href="#cardAlertas"><span aria-hidden="true">△</span> Centro de alertas</a>
+      <a id="navInicio" class="nav-active" href="#inicio"><span aria-hidden="true">▦</span> Vista general</a>
+      <a id="navMuestras" href="#topGrid"><span aria-hidden="true">≡</span> Muestras de calidad</a>
+      <a id="navRegistros" class="hidden" href="#cardRegistros"><span aria-hidden="true">▤</span> Mis registros</a>
+      <a id="navGrafico" href="#cardGrafico"><span aria-hidden="true">↗</span> Tendencias de calidad</a>
+      <a id="navPrecios" href="#cardPrecios"><span aria-hidden="true">$</span> Valorización</a>
+      <a id="navAlertas" href="#cardAlertas"><span aria-hidden="true">△</span> Centro de alertas</a>
     </nav>
     <div class="farm-note"><span class="farm-line" aria-hidden="true">⌁</span><strong>Calidad desde el origen.</strong><p>Cada muestra cuenta para una mejor producción.</p><span class="farm-tag">FUNDO SAN CARLOS · CHILE</span></div>
     <div class="sidebar-bottom"><span class="avatar">SC</span><div><strong>Equipo San Carlos</strong><small>Control de producción</small></div></div>
   </aside>
   <main id="inicio">
   <header>
-    <div class="breadcrumb">Mi fundo <span>/</span> <strong>Vista general</strong></div>
+    <div class="breadcrumb">Mi fundo <span>/</span> <strong id="breadcrumbActual">Vista general</strong></div>
     <div class="controls">
       <div class="sensor-status" id="sensorStatus">
         <span class="dot-live"></span>
@@ -251,10 +300,14 @@
     </div>
   </header>
   <section class="page-heading">
-    <div><div class="eyebrow">CONTROL DE CALIDAD</div><h1>Una mirada a tu producción<span>.</span></h1><p>Monitorea la calidad de tu leche y toma mejores decisiones.</p></div>
+    <div>
+      <div class="eyebrow" id="headingEyebrow">CONTROL DE CALIDAD</div>
+      <h1 id="headingTitle">Una mirada a tu producción<span>.</span></h1>
+      <p id="headingDesc">Monitorea la calidad de tu leche y toma mejores decisiones.</p>
+    </div>
     <a class="heading-action" id="headingAction" href="#cardFormulario">+ Registrar muestra</a>
   </section>
-  <section class="overview" aria-label="Resumen de las muestras consultadas">
+  <section class="overview" id="sectionOverview" aria-label="Resumen de las muestras consultadas">
     <article class="summary-card"><div class="summary-label">Muestras registradas <span class="stat-icon" aria-hidden="true">▤</span></div><div class="summary-number" id="summaryCount">—</div><p>En el historial consultado</p></article>
     <article class="summary-card"><div class="summary-label">pH promedio <span class="stat-icon" aria-hidden="true">◉</span></div><div class="summary-number" id="summaryPh">—</div><p>Referencia óptima: 6,6 – 6,9</p></article>
     <article class="summary-card"><div class="summary-label">Muestras óptimas <span class="stat-icon" aria-hidden="true">✓</span></div><div class="summary-number" id="summaryQuality">—</div><p id="summaryQualityNote">Según evaluación de calidad</p></article>
@@ -332,11 +385,59 @@
     </div>
   </div>
 
-  <!-- Gráfico de Tendencia -->
+  <!-- Gráficos de Tendencia por Parámetro -->
   <div class="card" id="cardGrafico">
-    <h2 id="tituloGrafico">📈 Tendencia de pH (Límite Crítico: 6.5)</h2>
-    <div style="height: 280px;">
-      <canvas id="phChart" role="img" aria-label="Tendencia de pH de las últimas 15 muestras y límite crítico de 6,5"></canvas>
+    <h2 id="tituloGrafico">📈 Tendencias de Calidad (pH, Conductividad, RCS, UFC y Proteína)</h2>
+    <div class="tendencias-grid">
+      <div class="tendencia-box tendencia-full">
+        <div class="tendencia-head">
+          <h3>Tendencia de pH (Límite crítico: 6.5)</h3>
+          <span class="tendencia-val" id="valPh">—</span>
+        </div>
+        <div class="tendencia-canvas" style="height: 240px;">
+          <canvas id="phChart" role="img" aria-label="Tendencia de pH de las últimas 15 muestras"></canvas>
+        </div>
+      </div>
+
+      <div class="tendencia-box">
+        <div class="tendencia-head">
+          <h3>Conductividad Eléctrica (mS/cm)</h3>
+          <span class="tendencia-val" id="valCond">—</span>
+        </div>
+        <div class="tendencia-canvas">
+          <canvas id="condChart" role="img" aria-label="Tendencia de conductividad eléctrica"></canvas>
+        </div>
+      </div>
+
+      <div class="tendencia-box">
+        <div class="tendencia-head">
+          <h3>Células Somáticas · RCS (cel/mL)</h3>
+          <span class="tendencia-val" id="valRcs">—</span>
+        </div>
+        <div class="tendencia-canvas">
+          <canvas id="rcsChart" role="img" aria-label="Tendencia de recuento de células somáticas"></canvas>
+        </div>
+      </div>
+
+      <div class="tendencia-box">
+        <div class="tendencia-head">
+          <h3>Recuento Bacteriano · UFC (UFC/mL)</h3>
+          <span class="tendencia-val" id="valUfc">—</span>
+        </div>
+        <div class="tendencia-canvas">
+          <canvas id="ufcChart" role="img" aria-label="Tendencia de unidades formadoras de colonias"></canvas>
+        </div>
+      </div>
+
+      <div class="tendencia-box">
+        <div class="tendencia-head">
+          <h3>Proteína (%)</h3>
+          <span class="tendencia-val" id="valProt">—</span>
+        </div>
+        <div class="tendencia-canvas">
+          <canvas id="protChart" role="img" aria-label="Tendencia del porcentaje de proteína"></canvas>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -347,8 +448,10 @@
       <div id="tabsRegistros" style="display:flex; gap:6px; flex-wrap:wrap;">
         <button type="button" data-tipo="pH" aria-pressed="true">pH</button>
         <button type="button" data-tipo="temperatura" aria-pressed="false">Temperatura</button>
+        <button type="button" data-tipo="conductividad" aria-pressed="false">Conductividad</button>
         <button type="button" data-tipo="RCS" aria-pressed="false">RCS</button>
         <button type="button" data-tipo="UFC" aria-pressed="false">UFC</button>
+        <button type="button" data-tipo="proteina" aria-pressed="false">Proteína</button>
       </div>
     </div>
     <div class="table-wrap" id="contenedorRegistros"></div>
@@ -409,7 +512,46 @@
       </div>
     </div>
     <button id="btnReporte" style="margin-top:12px;">Ver reporte completo</button>
-    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-top:18px;">
+
+    <!-- Gestión de estanques (solo administrador) -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-top:20px; padding-top:16px; border-top:1px solid var(--border);">
+      <div>
+        <h3 style="font-size:0.85rem; color:var(--primary); margin-bottom:10px;">🛢️ Agregar nuevo estanque</h3>
+        <form id="formNuevoEstanque">
+          <div class="form-group">
+            <label for="inputCodigoEstanque">Código del estanque</label>
+            <input type="text" id="inputCodigoEstanque" placeholder="Ej: ESTANQUE-C" required />
+          </div>
+          <div class="form-group">
+            <label for="inputDescEstanque">Descripción</label>
+            <input type="text" id="inputDescEstanque" placeholder="Ej: Estanque de frío auxiliar" required />
+          </div>
+          <div class="form-group">
+            <label for="inputCapacidadEstanque">Capacidad (Litros)</label>
+            <input type="number" min="1" id="inputCapacidadEstanque" placeholder="Ej: 2500" required />
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%;">+ Agregar Estanque</button>
+        </form>
+      </div>
+      <div>
+        <h3 style="font-size:0.85rem; color:var(--primary); margin-bottom:10px;">Estanques registrados</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>CÓDIGO</th>
+                <th>DESCRIPCIÓN</th>
+                <th>CAPACIDAD</th>
+                <th>ESTADO</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyEstanques"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; margin-top:20px; padding-top:16px; border-top:1px solid var(--border);">
       <div>
         <h3 style="font-size:0.85rem; color:var(--primary); margin-bottom:10px;">Configuración de umbrales</h3>
         <form id="formUmbrales">
@@ -434,7 +576,7 @@
   <footer>San Carlos <span>Calidad que se mide. Confianza que se construye.</span><span>Prototipo · datos de sensores simulados</span></footer>
   </main>
   <script>
-    let chartInstance = null;
+    const chartInstances = {};
     let rolActual = 'admin';
     let alertasActuales = [];
     let muestraPendiente = null;
@@ -452,6 +594,8 @@
       sospecha_mastitis: 'pH',
       alerta_sanitaria: 'RCS',
       alerta_higiene: 'UFC',
+      alerta_conductividad: 'Conductividad',
+      alerta_proteina: 'Proteína',
       riesgo_acidificacion: 'Temperatura',
       notificacion_admin: 'Lote'
     };
@@ -460,81 +604,122 @@
     const escapeHtml = (value) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     async function request(url, options) {
       const response = await fetch(url, options);
-      if (!response.ok) throw new Error('No se pudo completar la operación. Intenta nuevamente.');
-      return response.json();
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error((data && data.error) || 'No se pudo completar la operación. Intenta nuevamente.');
+      }
+      return data;
     }
 
     function aplicarPermisosPorRol() {
+      const esOperador = rolActual === 'operador';
       const visibles = {
-        cardFormulario: rolActual === 'admin' || rolActual === 'operador',
+        sectionOverview: !esOperador,
+        sensorStatus: !esOperador,
+        navInicio: !esOperador,
+        navRegistros: esOperador,
+        navGrafico: rolActual === 'admin' || rolActual === 'supervisor',
+        navPrecios: rolActual === 'admin',
+        navAlertas: rolActual === 'admin' || rolActual === 'supervisor',
+        cardFormulario: rolActual === 'admin' || esOperador,
         cardGrafico: rolActual === 'admin' || rolActual === 'supervisor',
         cardPrecios: rolActual === 'admin',
         cardAlertas: rolActual === 'admin' || rolActual === 'supervisor',
         cardAdmin: rolActual === 'admin',
         btnEliminar: rolActual === 'admin',
         thCheck: rolActual === 'admin',
-        thAccion: rolActual === 'operador',
+        thAccion: esOperador,
         headingAction: rolActual !== 'supervisor',
-        confirmacionSeparar: rolActual === 'operador' && Boolean(muestraPendiente)
+        confirmacionSeparar: esOperador && Boolean(muestraPendiente)
       };
 
       for (const [id, visible] of Object.entries(visibles)) {
         document.getElementById(id).classList.toggle('hidden', !visible);
       }
+
+      document.getElementById('navInicio').classList.toggle('nav-active', !esOperador);
+      document.getElementById('navMuestras').classList.toggle('nav-active', esOperador);
+      document.getElementById('navMuestras').innerHTML = esOperador
+        ? '<span aria-hidden="true">≡</span> Mis muestras'
+        : '<span aria-hidden="true">≡</span> Muestras de calidad';
+
+      document.getElementById('breadcrumbActual').textContent = esOperador
+        ? 'Registro de muestras' : 'Vista general';
+      document.getElementById('headingEyebrow').textContent = esOperador
+        ? 'REGISTRO OPERATIVO' : 'CONTROL DE CALIDAD';
+      document.getElementById('headingTitle').innerHTML = esOperador
+        ? 'Registro de muestras<span>.</span>' : 'Una mirada a tu producción<span>.</span>';
+      document.getElementById('headingDesc').textContent = esOperador
+        ? 'Ingresa tus muestras manuales y consulta únicamente tus registros.'
+        : 'Monitorea la calidad de tu leche y toma mejores decisiones.';
+
       document.getElementById('topGrid').style.gridTemplateColumns =
         visibles.cardFormulario ? '320px 1fr' : '1fr';
       document.getElementById('rolBadge').textContent = `[${rolActual.toUpperCase()}] 👤`;
-      document.getElementById('tituloFormulario').textContent = rolActual === 'operador'
+      document.getElementById('tituloFormulario').textContent = esOperador
         ? '📝 Registrar nueva muestra' : '📝 Registrar Nueva Muestra';
       document.getElementById('tituloHistorial').textContent =
-        rolActual === 'operador' ? '📋 Mis muestras'
+        esOperador ? '📋 Mis muestras'
           : rolActual === 'supervisor' ? '📋 Historial completo (todos los lotes)'
             : '📋 Historial de Calidad';
       document.getElementById('tituloGrafico').textContent = rolActual === 'supervisor'
-        ? '📈 Tendencia de pH (últimas 24 horas)'
-        : '📈 Tendencia de pH (Límite Crítico: 6.5)';
-      document.getElementById('tituloRegistros').textContent = rolActual === 'operador'
+        ? '📈 Tendencias de Calidad (últimas 24 horas)'
+        : '📈 Tendencias de Calidad (pH, Conductividad, RCS, UFC y Proteína)';
+      document.getElementById('tituloRegistros').textContent = esOperador
         ? '📋 Mis registros por parámetro'
         : '📋 Registros por parámetro (todos los lotes)';
     }
 
     async function cargarLotes() {
-      const res = await fetch('/api/lotes');
-      const lotes = await res.json();
+      const lotes = await request('/api/lotes');
       const select = document.getElementById('inputLote');
+      const valorActual = select.value;
       select.innerHTML = lotes.map(l =>
-        `<option value="${l.codigo}">${l.codigo} — ${l.descripcion}</option>`
+        `<option value="${escapeHtml(l.codigo)}">${escapeHtml(l.codigo)} — ${escapeHtml(l.descripcion)}</option>`
       ).join('');
+      if (valorActual && lotes.some(l => l.codigo === valorActual)) {
+        select.value = valorActual;
+      }
     }
 
     async function cargarDatos() {
       try {
+        const esOperador = rolActual === 'operador';
         const muestras = await request(`/api/muestras?rol=${rolActual}`);
-        const optimas = muestras.filter(m => m.estado === 'ÓPTIMO').length;
-        document.getElementById('summaryCount').textContent = muestras.length;
-        document.getElementById('summaryPh').textContent = muestras.length ? (muestras.reduce((s,m) => s + m.valor_ph, 0) / muestras.length).toFixed(2) : '—';
-        document.getElementById('summaryQuality').textContent = muestras.length ? Math.round(optimas / muestras.length * 100) + '%' : '—';
-        document.getElementById('summaryQualityNote').textContent = `${optimas} de ${muestras.length} muestras en estado óptimo`;
-        document.getElementById('summaryTotal').textContent = formatoCLP(muestras.reduce((s,m) => s + m.total_estimado, 0));
         renderTabla(muestras);
-        renderGrafico(muestras);
-        renderPrecios(muestras[0]);
 
         registrosActuales = await request(`/api/registros?rol=${rolActual}`);
         renderRegistros();
 
-        const urlAlertas = rolActual === 'supervisor' ? '/api/alertas/supervisor'
-          : rolActual === 'admin' ? '/api/alertas/admin' : '/api/alertas';
-        const alertas = await request(urlAlertas);
-        alertasActuales = alertas;
-        renderAlertas(alertas);
-        const tituloAlertas = document.getElementById('tituloAlertas');
-        if (rolActual === 'supervisor') {
-          tituloAlertas.textContent = `🔔 Notificaciones (${alertas.length} nuevas)`;
-        } else if (rolActual === 'admin') {
-          tituloAlertas.textContent = `🔔 Alertas del supervisor (${alertas.length} nueva${alertas.length === 1 ? '' : 's'})`;
+        if (!esOperador) {
+          const optimas = muestras.filter(m => m.estado === 'ÓPTIMO').length;
+          document.getElementById('summaryCount').textContent = muestras.length;
+          document.getElementById('summaryPh').textContent = muestras.length
+            ? (muestras.reduce((s, m) => s + m.valor_ph, 0) / muestras.length).toFixed(2) : '—';
+          document.getElementById('summaryQuality').textContent = muestras.length
+            ? Math.round(optimas / muestras.length * 100) + '%' : '—';
+          document.getElementById('summaryQualityNote').textContent =
+            `${optimas} de ${muestras.length} muestras en estado óptimo`;
+          document.getElementById('summaryTotal').textContent =
+            formatoCLP(muestras.reduce((s, m) => s + m.total_estimado, 0));
+
+          renderGrafico(muestras);
+          renderPrecios(muestras[0]);
+
+          const urlAlertas = rolActual === 'supervisor'
+            ? '/api/alertas/supervisor' : '/api/alertas/admin';
+          const alertas = await request(urlAlertas);
+          alertasActuales = alertas;
+          renderAlertas(alertas);
+
+          const tituloAlertas = document.getElementById('tituloAlertas');
+          if (rolActual === 'supervisor') {
+            tituloAlertas.textContent = `🔔 Notificaciones (${alertas.length} nuevas)`;
+          } else if (rolActual === 'admin') {
+            tituloAlertas.textContent = `🔔 Alertas del supervisor (${alertas.length} nueva${alertas.length === 1 ? '' : 's'})`;
+          }
+          if (rolActual === 'admin') await cargarPanelAdmin(muestras, alertas);
         }
-        if (rolActual === 'admin') await cargarPanelAdmin(muestras, alertas);
 
         feedback('Actualizado a las ' + new Date().toLocaleTimeString('es-CL'));
       } catch (err) { feedback(err.message); }
@@ -554,6 +739,19 @@
         `Leche no vendida: ${litrosNoVendidos.toLocaleString('es-CL')} L`;
       document.getElementById('kpiLotesRechazados').textContent = lotes.filter(l => l.estado === 'RECHAZADO').length;
       document.getElementById('kpiPendientes').textContent = alertas.length;
+
+      document.getElementById('tbodyEstanques').innerHTML = lotes.map(l => {
+        const badgeClase = l.estado === 'RECHAZADO' ? 'badge-crit'
+          : l.estado === 'EN_REVISION' ? 'badge-warn' : 'badge-ok';
+        return `
+          <tr>
+            <td><strong>${escapeHtml(l.codigo)}</strong></td>
+            <td>${escapeHtml(l.descripcion)}</td>
+            <td>${Number(l.capacidad_litros).toLocaleString('es-CL')} L</td>
+            <td><span class="badge ${badgeClase}">${escapeHtml(l.estado || 'APROBADO')}</span></td>
+          </tr>
+        `;
+      }).join('');
 
       for (const [id, valor] of Object.entries({
         inputPhCritico: config.phCritico,
@@ -583,7 +781,7 @@
       setTimeout(async () => {
         try {
           await fetch('/api/simular', { method: 'POST' });
-          await cargarDatos();
+          if (rolActual !== 'operador') await cargarDatos();
         } catch (err) {
           console.error('Error al recibir lectura automática:', err);
         }
@@ -676,7 +874,7 @@
       };
       const valorTexto = (r) => {
         const n = Number(r.valor);
-        if (r.tipo === 'pH') return n.toFixed(2);
+        if (r.tipo === 'pH' || r.tipo === 'conductividad' || r.tipo === 'proteina') return n.toFixed(2);
         if (r.tipo === 'temperatura') return n.toFixed(1);
         return n.toLocaleString('es-CL');
       };
@@ -711,34 +909,29 @@
       `;
     }
 
-    function renderGrafico(muestras) {
-      if (typeof Chart === 'undefined') return;
-      const ctx = document.getElementById('phChart').getContext('2d');
-      if (chartInstance) chartInstance.destroy();
+    function dibujarLineaTendencia({ canvasId, labels, data, label, color, bgColor, umbral, umbralLabel, minY, maxY }) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
 
-      const ordenadas = [...muestras].slice(0, 15).reverse();
-      const labels = ordenadas.map(m => new Date(m.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }));
-      const valores = ordenadas.map(m => m.valor_ph);
-      const umbralCritico = Number(document.getElementById('inputPhCritico').value || 6.5);
-      const umbral = ordenadas.map(() => umbralCritico);
-
-      chartInstance = new Chart(ctx, {
+      chartInstances[canvasId] = new Chart(canvas.getContext('2d'), {
         type: 'line',
         data: {
           labels,
           datasets: [
             {
-              label: 'pH medido',
-              data: valores,
-              borderColor: '#267361',
-              backgroundColor: 'rgba(38, 115, 97, 0.08)',
+              label,
+              data,
+              borderColor: color,
+              backgroundColor: bgColor,
               fill: true,
               tension: 0.35,
-              pointRadius: 4
+              pointRadius: 3.5,
+              spanGaps: true
             },
             {
-              label: `Límite crítico (${umbralCritico})`,
-              data: umbral,
+              label: umbralLabel,
+              data: labels.map(() => umbral),
               borderColor: '#dc2626',
               borderDash: [6, 6],
               pointRadius: 0,
@@ -750,13 +943,106 @@
           responsive: true,
           maintainAspectRatio: false,
           scales: {
-            y: { min: Math.min(5.8, ...valores.map(v => v - 0.2)), max: Math.max(7.2, ...valores.map(v => v + 0.2)), grid: { color: '#e2e8f0' }, ticks: { color: '#475569' } },
-            x: { grid: { color: '#e2e8f0' }, ticks: { color: '#475569' } }
+            y: {
+              suggestedMin: minY,
+              suggestedMax: maxY,
+              grid: { color: '#e2e8f0' },
+              ticks: { color: '#475569' }
+            },
+            x: {
+              grid: { color: '#e2e8f0' },
+              ticks: { color: '#475569' }
+            }
           },
           plugins: {
-            legend: { labels: { color: '#1e293b' } }
+            legend: { labels: { color: '#1e293b', boxWidth: 12 } }
           }
         }
+      });
+    }
+
+    function renderGrafico(muestras) {
+      if (typeof Chart === 'undefined') return;
+      const ordenadas = [...muestras].slice(0, 15).reverse();
+      const labels = ordenadas.map(m => new Date(m.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }));
+      const ultima = ordenadas[ordenadas.length - 1];
+
+      const umbralPh = Number(document.getElementById('inputPhCritico').value || 6.5);
+      const umbralRcs = Number(document.getElementById('inputRcs').value || 200000);
+      const umbralUfc = Number(document.getElementById('inputUfc').value || 100000);
+      const umbralCond = 5.5;
+      const umbralProt = 3.1;
+
+      document.getElementById('valPh').textContent = ultima ? Number(ultima.valor_ph).toFixed(2) : '—';
+      document.getElementById('valCond').textContent = ultima && ultima.conductividad != null ? `${Number(ultima.conductividad).toFixed(2)} mS/cm` : '—';
+      document.getElementById('valRcs').textContent = ultima && ultima.rcs != null ? `${Number(ultima.rcs).toLocaleString('es-CL')} cel/mL` : '—';
+      document.getElementById('valUfc').textContent = ultima && ultima.ufc != null ? `${Number(ultima.ufc).toLocaleString('es-CL')} UFC/mL` : '—';
+      document.getElementById('valProt').textContent = ultima && ultima.proteina != null ? `${Number(ultima.proteina).toFixed(2)}%` : '—';
+
+      const valoresPh = ordenadas.map(m => m.valor_ph);
+      dibujarLineaTendencia({
+        canvasId: 'phChart',
+        labels,
+        data: valoresPh,
+        label: 'pH medido',
+        color: '#267361',
+        bgColor: 'rgba(38, 115, 97, 0.08)',
+        umbral: umbralPh,
+        umbralLabel: `Límite crítico (${umbralPh})`,
+        minY: Math.min(5.8, ...valoresPh.map(v => v - 0.2)),
+        maxY: Math.max(7.2, ...valoresPh.map(v => v + 0.2))
+      });
+
+      dibujarLineaTendencia({
+        canvasId: 'condChart',
+        labels,
+        data: ordenadas.map(m => m.conductividad ?? null),
+        label: 'Conductividad (mS/cm)',
+        color: '#0284c7',
+        bgColor: 'rgba(2, 132, 199, 0.08)',
+        umbral: umbralCond,
+        umbralLabel: `Límite alerta (${umbralCond} mS/cm)`,
+        minY: 3.8,
+        maxY: 7.0
+      });
+
+      dibujarLineaTendencia({
+        canvasId: 'rcsChart',
+        labels,
+        data: ordenadas.map(m => m.rcs ?? null),
+        label: 'RCS (cel/mL)',
+        color: '#d97706',
+        bgColor: 'rgba(217, 119, 6, 0.08)',
+        umbral: umbralRcs,
+        umbralLabel: `Límite crítico (${umbralRcs.toLocaleString('es-CL')})`,
+        minY: 0,
+        maxY: Math.max(umbralRcs * 1.4, 300000)
+      });
+
+      dibujarLineaTendencia({
+        canvasId: 'ufcChart',
+        labels,
+        data: ordenadas.map(m => m.ufc ?? null),
+        label: 'UFC (UFC/mL)',
+        color: '#7c3aed',
+        bgColor: 'rgba(124, 58, 237, 0.08)',
+        umbral: umbralUfc,
+        umbralLabel: `Límite crítico (${umbralUfc.toLocaleString('es-CL')})`,
+        minY: 0,
+        maxY: Math.max(umbralUfc * 1.6, 180000)
+      });
+
+      dibujarLineaTendencia({
+        canvasId: 'protChart',
+        labels,
+        data: ordenadas.map(m => m.proteina ?? null),
+        label: 'Proteína (%)',
+        color: '#16a34a',
+        bgColor: 'rgba(22, 163, 74, 0.08)',
+        umbral: umbralProt,
+        umbralLabel: `Mínimo óptimo (${umbralProt}%)`,
+        minY: 2.6,
+        maxY: 3.9
       });
     }
 
@@ -836,33 +1122,60 @@
       const button = e.target.querySelector('button');
       button.disabled = true;
       try {
-      const res = await fetch('/api/muestras', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        const creada = await res.json();
-        e.target.reset();
-        const alertasNuevas = creada.alertas || [];
-        const grave = alertasNuevas.find((a) => a.severidad === 'critica')
-          || alertasNuevas.find((a) => a.severidad === 'alta');
-        if (rolActual === 'operador' && grave) {
-          muestraPendiente = { lote: creada.lote, id: creada._id };
-          const detalleGrave = grave.detalle || `${grave.mensaje} en ${creada.lote}.`;
-          document.getElementById('mensajeConfirmacion').textContent =
-            `${detalleGrave} ¿Separar lote?`;
-          document.getElementById('confirmacionSeparar').classList.remove('hidden');
+        const res = await fetch('/api/muestras', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const creada = await res.json();
+          e.target.reset();
+          const alertasNuevas = creada.alertas || [];
+          const grave = alertasNuevas.find((a) => a.severidad === 'critica')
+            || alertasNuevas.find((a) => a.severidad === 'alta');
+          if (rolActual === 'operador' && grave) {
+            muestraPendiente = { lote: creada.lote, id: creada._id };
+            const detalleGrave = grave.detalle || `${grave.mensaje} en ${creada.lote}.`;
+            document.getElementById('mensajeConfirmacion').textContent =
+              `${detalleGrave} ¿Separar lote?`;
+            document.getElementById('confirmacionSeparar').classList.remove('hidden');
+          } else {
+            document.getElementById('confirmacionSeparar').classList.add('hidden');
+          }
+          cargarDatos();
         } else {
-          document.getElementById('confirmacionSeparar').classList.add('hidden');
+          const err = await res.json();
+          alert(err.error || 'Error al guardar');
         }
-        cargarDatos();
-      } else {
-        const err = await res.json();
-        alert(err.error || 'Error al guardar');
-      }
       } catch (err) { feedback('No se pudo guardar la muestra. Revisa la conexión.'); }
       finally { button.disabled = false; }
+    });
+
+    // Crear nuevo estanque (solo administrador)
+    document.getElementById('formNuevoEstanque').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const button = e.target.querySelector('button');
+      button.disabled = true;
+      try {
+        const creado = await request('/api/lotes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rolSolicitante: rolActual,
+            codigo: document.getElementById('inputCodigoEstanque').value,
+            descripcion: document.getElementById('inputDescEstanque').value,
+            capacidad_litros: document.getElementById('inputCapacidadEstanque').value
+          })
+        });
+        e.target.reset();
+        await cargarLotes();
+        await cargarDatos();
+        feedback(`Estanque ${creado.codigo} agregado con sus 6 sensores simulados.`);
+      } catch (err) {
+        feedback(err.message);
+      } finally {
+        button.disabled = false;
+      }
     });
 
     document.getElementById('btnRefrescar').addEventListener('click', cargarDatos);
@@ -882,13 +1195,13 @@
       const ids = [...document.querySelectorAll('.row-check:checked')].map(c => c.value);
       if (!ids.length) return alert('Selecciona al menos una muestra.');
       try {
-      await request('/api/muestras', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids })
-      });
-      document.getElementById('checkAll').checked = false;
-      cargarDatos();
+        await request('/api/muestras', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids })
+        });
+        document.getElementById('checkAll').checked = false;
+        cargarDatos();
       } catch (err) { feedback(err.message); }
     });
 
@@ -910,7 +1223,7 @@
       const verGrafico = e.target.closest('.btn-ver-grafico');
       if (verGrafico) {
         document.getElementById('cardGrafico').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        feedback('Revisa la tendencia de pH antes de enviar la alerta.');
+        feedback('Revisa las tendencias de calidad antes de enviar la alerta.');
         return;
       }
       const enviar = e.target.closest('.btn-enviar');

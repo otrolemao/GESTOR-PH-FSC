@@ -1,4 +1,4 @@
-{
+ {
   "name": "fundo-san-carlos-mongodb",
   "version": "1.0.0",
   "description": "Sistema de Gestión de Calidad de Leche con MongoDB y sensores simulados",
@@ -10,7 +10,6 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "mongodb-memory-server": "^10.1.2",
     "mongoose": "^8.8.0"
   },
   "devDependencies": {
