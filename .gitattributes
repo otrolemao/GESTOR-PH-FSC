@@ -1,0 +1,6 @@
+# Archivos binarios: evitar conversiones de fin de línea (CRLF) que dañan los archivos.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary

@@ -101,3 +101,151 @@ footer span { font: 12px 'DM Sans', sans-serif; color: var(--muted); }
 @media(max-width: 1023px) { .sidebar { width: 78px; padding: 24px 12px; align-items: center; } .sidebar-brand { padding: 0 0 32px; } .sidebar-brand > span:last-child, .nav-caption, .farm-note, .sidebar-bottom { display: none; } .sidebar nav { width: 100%; } nav a { font-size: 0; justify-content: center; padding: 12px; gap: 0; } nav a > span { font-size: 22px; } main { margin-left: 78px; } .overview { grid-template-columns: repeat(2,minmax(0,1fr)); } .summary-number { font-size: 30px; } .grid-top { grid-template-columns: 1fr !important; } .page-heading { align-items: flex-start; } h1 { font-size: 30px; } .table-wrap { max-height: 350px; } }
 @media(max-width: 799px) { main { margin-left: 0; padding: 0 18px 20px; } .sidebar { position: relative; width: 100%; padding: 15px 18px; display: block; } .sidebar-brand { padding: 0; } .sidebar-brand > span:last-child { display: block; font-size: 20px; } .sidebar nav { display: none; } .sidebar-brand small { font-size: 12px; } .brand-symbol { height: 40px; width: 40px; } header { margin-bottom: 24px; padding: 15px 0; gap: 15px; } .breadcrumb { display: none; } .controls { width: 100%; justify-content: space-between; } .sensor-status { font-size: 12px; } .page-heading { flex-direction: column; gap: 20px; } h1 { font-size: 30px; } .overview { gap: 10px; } .summary-card { padding: 15px; } .summary-label { font-size: 14px; } .summary-number { font-size: 26px; } .stat-icon { display: none; } .card { padding: 20px; } .card > div[style*="justify-content:space-between"] { flex-wrap: wrap; gap: 15px; } .card h2 { font-size: 16px; } .kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .kpi { padding: 14px; min-width: 0; } .kpi-value { font-size: 22px; overflow-wrap: anywhere; } footer { line-height: 1.6; } footer span { width: 100%; } }
 @media(prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+/* ===== SECCIÓN 1: UMBRALES CONECTADOS ===== */
+.umbrales-card {
+  padding: 26px 24px 22px;
+  background:
+    radial-gradient(900px 240px at 50% -10%, #eef4ec 0%, rgba(255, 255, 255, 0) 70%),
+    #fff;
+}
+.umbrales-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.umbrales-head .eyebrow { margin-bottom: 6px; }
+.umbrales-head h2 { margin: 0; font: 750 19px Manrope, sans-serif; letter-spacing: -.3px; }
+.umbrales-head .section-description { margin: 7px 0 0; max-width: 640px; }
+.umbrales-leyenda { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); padding-bottom: 4px; }
+.umbrales-leyenda span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.leyenda-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.leyenda-dot.ok { background: #6aa06a; }
+.leyenda-dot.warn { background: #d9a13b; }
+.leyenda-dot.crit { background: #c0503f; }
+
+.tank-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.umbrales-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 18px; align-items: stretch; }
+.umbrales-vacio { grid-column: 1 / -1; color: var(--muted); font-size: 13px; padding: 18px 0; }
+
+.umbral-node {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 8px 9px;
+  border-radius: 14px;
+  border: 1px solid #e4eae1;
+  background: linear-gradient(180deg, #fbfcfa 0%, #f1f5ef 100%);
+  transition: border-color .15s, box-shadow .15s;
+}
+.umbral-node[data-estado="warn"] { border-color: #eee0c4; background: linear-gradient(180deg, #fdfbf5 0%, #f8f3e7 100%); }
+.umbral-node[data-estado="crit"] { border-color: #eed7d1; background: linear-gradient(180deg, #fdf7f5 0%, #f8ece8 100%); box-shadow: 0 0 0 3px #fbeae6; }
+
+/* Estanque de acero inoxidable */
+.tank-wrap { position: relative; width: 100%; max-width: 300px; margin: 0 auto; padding: 4px 0 0; }
+.tank-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 8% 8% 14%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #6aa06a1f, transparent 68%);
+  pointer-events: none;
+}
+.umbral-node[data-estado="warn"] .tank-wrap::before { background: radial-gradient(ellipse at center, #d9a13b33, transparent 68%); }
+.umbral-node[data-estado="crit"] .tank-wrap::before { background: radial-gradient(ellipse at center, #c0503f42, transparent 68%); }
+.tank-wrap::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 1px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #173e3230, transparent 70%);
+  filter: blur(2px);
+  pointer-events: none;
+}
+.tank-svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 9px rgba(23, 62, 50, .16)); }
+.tank-beacon { fill: #c7d0d4; stroke: #5f6a70; stroke-width: 1.5; }
+.umbral-node[data-estado="warn"] .tank-beacon { fill: #e5a83c; stroke: #9a6a18; filter: drop-shadow(0 0 6px #e5a83c); }
+.umbral-node[data-estado="crit"] .tank-beacon { fill: #e04334; stroke: #8f241a; filter: drop-shadow(0 0 7px #e04334); animation: baliza 1.15s ease-in-out infinite; }
+@keyframes baliza { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.tank-alert-flag {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #c0503f;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  box-shadow: 0 0 0 4px #c0503f24, 0 2px 5px #7a2a202e;
+}
+
+/* Monitor digital del estanque */
+.tank-monitor {
+  position: relative;
+  z-index: 2;
+  width: calc(100% - 4px);
+  max-width: 300px;
+  margin: -2px auto 0;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: linear-gradient(155deg, #263a31 0%, #14211b 58%, #0f1915 100%);
+  border: 1px solid #3d5448;
+  box-shadow: 0 8px 16px #173e3226, inset 0 1px #ffffff1f;
+}
+.monitor-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid #ffffff17; }
+.monitor-lote { font: 750 11px Manrope, sans-serif; letter-spacing: .7px; color: #eaf3ec; text-transform: uppercase; overflow-wrap: anywhere; }
+.monitor-meta { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; color: #9db3a5; white-space: nowrap; }
+.monitor-led { width: 6px; height: 6px; border-radius: 50%; background: #67b981; box-shadow: 0 0 6px #67b981; flex-shrink: 0; }
+.umbral-node[data-estado="warn"] .monitor-led { background: #e5a83c; box-shadow: 0 0 6px #e5a83c; }
+.umbral-node[data-estado="crit"] .monitor-led { background: #f0604d; box-shadow: 0 0 7px #f0604d; }
+.monitor-rows { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.monitor-rows li { display: flex; align-items: baseline; gap: 5px; font-size: 10.5px; color: #a9bdb0; padding: 2px 0; }
+.monitor-rows .m-label { width: 26px; flex-shrink: 0; color: #8fa79a; font-weight: 650; }
+.monitor-rows .m-valor { font: 750 12.5px Manrope, sans-serif; color: #eef6ef; }
+.monitor-rows .m-unidad { font-size: 9px; color: #8fa79a; }
+.monitor-rows li.warn .m-valor { color: #ffd27a; }
+.monitor-rows li.crit .m-valor { color: #ff9f8c; }
+.monitor-rows .m-flag { margin-left: auto; font-size: 11px; line-height: 1; }
+.monitor-rows .m-flag.crit { color: #ff8f79; }
+.monitor-rows .m-flag.warn { color: #ffd27a; font-weight: 800; }
+
+/* Tubería de conexión hacia INFO */
+.umbral-connector { display: block; width: 100%; max-width: 300px; height: 42px; margin: 1px auto 0; overflow: visible; }
+.pipe-base path { fill: none; stroke: #6f7b82; stroke-width: 10; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pipe-shine path { fill: none; stroke: #e3eaed; stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pipe-flange { fill: #aab6bc; stroke: #5f6a70; stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* Panel INFO */
+.umbral-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+  border: 1px solid #cbd6c7;
+  border-top: 3px solid #a9bda6;
+  border-radius: 9px;
+  background: #f8faf5;
+  padding: 10px 12px 12px;
+  min-height: 104px;
+}
+.umbral-node[data-estado="warn"] .umbral-info { border-color: #e2c48c; border-top-color: #d9a13b; background: #fdfaf2; }
+.umbral-node[data-estado="crit"] .umbral-info { border-color: #d99a8d; border-top-color: #c0503f; background: #fdf5f3; }
+.umbral-info-title { font: 750 11px Manrope, sans-serif; letter-spacing: 1.6px; color: #5d7a63; }
+.umbral-info-estado { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.umbral-info-label { font-size: 10px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.umbral-info p { margin: 0; font-size: 11.5px; line-height: 1.5; color: #4f6055; }
+.umbral-info .badge { font-size: 11px; padding: 4px 8px; }
+.umbral-info-detalle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #7a4a3e !important; }
+.umbral-info-limites { width: 100%; margin-top: auto !important; padding-top: 6px; border-top: 1px dashed #dfe7da; font-size: 9.5px !important; letter-spacing: .15px; color: #7b8b7f !important; }
+
+@media (max-width: 1279px) { .umbrales-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .umbrales-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .umbrales-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .tank-beacon { animation: none; } }
