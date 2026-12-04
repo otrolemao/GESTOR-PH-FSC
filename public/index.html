@@ -1298,6 +1298,10 @@
     }
 
     document.getElementById('rolSelect').addEventListener('change', (e) => {
+      if (e.target.value !== 'admin') {
+        location.assign('/perfiles.html?rol=' + encodeURIComponent(e.target.value));
+        return;
+      }
       rolActual = e.target.value;
       muestraPendiente = null;
       document.getElementById('confirmacionSeparar').classList.add('hidden');

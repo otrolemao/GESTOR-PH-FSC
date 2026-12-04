@@ -86,7 +86,8 @@ const muestraSchema = new mongoose.Schema({
   fecha: { type: Date, default: Date.now, index: true },
   volumen_litros: { type: Number, default: 1000, min: 1 },
   origen: { type: String, enum: ['manual', 'sensor_mock'], default: 'sensor_mock' },
-  registrado_por: { type: String, default: 'sensor_esp8266_mock' }
+  registrado_por: { type: String, default: 'sensor_esp8266_mock' },
+  operador_nombre: { type: String, trim: true, maxlength: 100 }
 }, { toJSON: { virtuals: true }, toObject: { virtuals: true } });
 
 muestraSchema.virtual('valor_ph').get(function () {
@@ -146,6 +147,37 @@ const Lectura = mongoose.models.Lectura || mongoose.model('Lectura', lecturaSche
 const Muestra = mongoose.models.Muestra || mongoose.model('Muestra', muestraSchema);
 const Alerta = mongoose.models.Alerta || mongoose.model('Alerta', alertaSchema);
 const Config = mongoose.models.Config || mongoose.model('Config', configSchema);
+
+const limitesIniciales = { phMin: 6.5, phMax: 6.9, temperaturaMax: 6, rcsMax: 200000, ufcMax: 100000 };
+const ConfiguracionAlertas = mongoose.model('ConfiguracionAlertas', new mongoose.Schema({
+  clave: { type: String, unique: true },
+  phMin: Number, phMax: Number, temperaturaMax: Number, rcsMax: Number, ufcMax: Number,
+  actualizado: { type: Date, default: Date.now }
+}));
+const Revision = mongoose.model('Revision', new mongoose.Schema({
+  muestra_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Muestra', required: true, index: true },
+  lote: { type: String, required: true },
+  accion: { type: String, enum: ['supervisar', 'cancelar', 'liberar'], required: true },
+  motivo: { type: String, required: true, maxlength: 1000 },
+  supervisor: { type: String, required: true, maxlength: 100 },
+  fecha: { type: Date, default: Date.now, index: true },
+  captura: { ph: Number, temperatura: Number, rcs: Number, ufc: Number, fecha: Date },
+  limites: { phMin: Number, phMax: Number, temperaturaMax: Number, rcsMax: Number, ufcMax: Number }
+}));
+
+async function obtenerLimites() {
+  return await ConfiguracionAlertas.findOne({ clave: 'supervisor' }).lean() || limitesIniciales;
+}
+
+function incidenciasMuestra(muestra, limites) {
+  const incidencias = [];
+  if (muestra.ph < limites.phMin || muestra.ph > limites.phMax) incidencias.push('pH fuera de rango');
+  if (muestra.temperatura > limites.temperaturaMax) incidencias.push('Temperatura elevada');
+  if (muestra.rcs > limites.rcsMax) incidencias.push('RCS elevado');
+  if (muestra.ufc > limites.ufcMax) incidencias.push('UFC elevado');
+  return incidencias;
+}
+
 
 // ==========================================
 // 3. LÓGICA DE CALIDAD
@@ -380,11 +412,12 @@ async function asegurarSensores(codigosObjetivo = null) {
   return Sensor.find().sort({ sensorId: 1 });
 }
 
-async function registrarLecturas(tipos) {
-  const lotesActivos = await Lote.find({ activo: true }).sort({ codigo: 1 });
+async function registrarLecturas(tipos, loteElegido = null, nombreOperador) {
+  const alcance = loteElegido ? { codigo: loteElegido } : {};
+  const lotesActivos = await Lote.find({ activo: true, ...alcance }).sort({ codigo: 1 });
   if (!lotesActivos.length) return { lecturas: [], muestras: [], alertas: [] };
 
-  const sensoresActivos = await Sensor.find({ activo: true });
+  const sensoresActivos = await Sensor.find({ activo: true, ...(loteElegido ? { ubicacion: loteElegido } : {}) });
   const sensoresObjetivo = sensoresActivos.filter((s) => tipos.includes(s.tipo));
   if (!sensoresObjetivo.length) return { lecturas: [], muestras: [], alertas: [] };
 
@@ -439,7 +472,8 @@ async function registrarLecturas(tipos) {
       total_estimado: Math.round(evaluacion.precio_litro * volumen_litros),
       volumen_litros,
       origen: 'sensor_mock',
-      registrado_por: 'sensor_esp8266_mock',
+      registrado_por: loteElegido ? 'operador' : 'sensor_esp8266_mock',
+      ...(nombreOperador ? { operador_nombre: nombreOperador } : {}),
       fecha: ahora
     });
     muestras.push(muestra);
@@ -780,6 +814,34 @@ app.get('/api/registros', async (req, res, next) => {
   }
 });
 
+app.post('/api/muestras/estanque', async (req, res, next) => {
+  const { lote } = req.body;
+  const nombre = req.body.operador_nombre;
+  if (nombre !== undefined && (typeof nombre !== 'string' || !nombre.trim() || nombre.trim().length > 100)) {
+    return res.status(400).json({ error: 'El nombre debe tener entre 1 y 100 caracteres.' });
+  }
+  if (typeof lote !== 'string' || !lote.trim() || lote.length > 100) {
+    return res.status(400).json({ error: 'Selecciona un estanque válido.' });
+  }
+  if (simulacionEnCurso) {
+    return res.status(409).json({ error: 'Hay una lectura en curso. Intenta nuevamente en unos segundos.' });
+  }
+  simulacionEnCurso = true;
+  try {
+    const estanque = await Lote.findOne({ codigo: lote, activo: true });
+    if (!estanque) return res.status(400).json({ error: 'El estanque no está disponible.' });
+    const resultado = await registrarLecturas(TIPOS_SENSOR, lote, nombre?.trim());
+    if (resultado.muestras.length !== 1) {
+      return res.status(409).json({ error: 'No hay sensores activos suficientes para registrar la muestra.' });
+    }
+    res.status(201).json(resultado.muestras[0]);
+  } catch (err) {
+    next(err);
+  } finally {
+    simulacionEnCurso = false;
+  }
+});
+
 app.post('/api/simular', async (req, res, next) => {
   try {
     const resultado = await registrarLecturas(TIPOS_SENSOR);
@@ -827,6 +889,68 @@ app.get('/api/muestras', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+app.get('/api/supervision', async (req, res, next) => {
+  try {
+    const [limites, muestras, revisiones] = await Promise.all([
+      obtenerLimites(),
+      Muestra.find({ registrado_por: 'operador' }).sort({ fecha: -1 }).limit(100).lean(),
+      Revision.find().sort({ fecha: -1, _id: -1 }).limit(200).lean()
+    ]);
+    res.json({
+      limites,
+      muestras: muestras.map(m => ({
+        ...m, valor_ph: m.ph, incidencias: incidenciasMuestra(m, limites),
+        decision: revisiones.find(r => String(r.muestra_id) === String(m._id))?.accion || 'pendiente'
+      })),
+      revisiones
+    });
+  } catch (err) { next(err); }
+});
+
+app.put('/api/supervision/limites', async (req, res, next) => {
+  const limites = {};
+  for (const key of Object.keys(limitesIniciales)) {
+    const valor = req.body[key];
+    if (typeof valor !== 'number' || !Number.isFinite(valor) || valor < 0) {
+      return res.status(400).json({ error: 'Todos los umbrales deben ser números positivos o cero.' });
+    }
+    limites[key] = valor;
+  }
+  if (limites.phMin >= limites.phMax || limites.phMax > 14 ||
+      limites.temperaturaMax > 100 || limites.rcsMax > 100000000 || limites.ufcMax > 100000000) {
+    return res.status(400).json({ error: 'Revisa los límites: pH entre 0 y 14 con mínimo menor al máximo; temperatura hasta 100 °C y recuentos hasta 100 millones.' });
+  }
+  try {
+    await ConfiguracionAlertas.findOneAndUpdate({ clave: 'supervisor' },
+      { $set: { ...limites, actualizado: new Date() } }, { upsert: true, runValidators: true });
+    res.json(limites);
+  } catch (err) { next(err); }
+});
+
+app.post('/api/supervision/revisiones', async (req, res, next) => {
+  const { muestra_id, accion, motivo, supervisor, confirmar } = req.body;
+  if (!mongoose.Types.ObjectId.isValid(muestra_id) || !['supervisar', 'cancelar', 'liberar'].includes(accion) ||
+      typeof motivo !== 'string' || motivo.trim().length < 3 || motivo.length > 1000 ||
+      typeof supervisor !== 'string' || !supervisor.trim() || supervisor.length > 100) {
+    return res.status(400).json({ error: 'Selecciona una muestra, una acción, tu nombre y un motivo de 3 a 1000 caracteres.' });
+  }
+  if (accion === 'cancelar' && confirmar !== true) return res.status(400).json({ error: 'Confirma la cancelación de la muestra seleccionada.' });
+  try {
+    const muestra = await Muestra.findOne({ _id: muestra_id, registrado_por: 'operador' });
+    if (!muestra) return res.status(404).json({ error: 'La muestra del operador ya no está disponible.' });
+    const limites = await obtenerLimites();
+    if (accion === 'liberar' && incidenciasMuestra(muestra, limites).length) {
+      return res.status(409).json({ error: 'No se puede liberar una muestra fuera de los umbrales actuales. Registra una supervisión o una cancelación.' });
+    }
+    const revision = await Revision.create({
+      muestra_id, lote: muestra.lote, accion, motivo: motivo.trim(), supervisor: supervisor.trim(),
+      captura: { ph: muestra.ph, temperatura: muestra.temperatura, rcs: muestra.rcs, ufc: muestra.ufc, fecha: muestra.fecha },
+      limites: Object.fromEntries(Object.keys(limitesIniciales).map(k => [k, limites[k]]))
+    });
+    res.status(201).json(revision);
+  } catch (err) { next(err); }
 });
 
 app.get('/api/alertas', async (req, res, next) => {
