@@ -1,0 +1,10 @@
+{
+  "description": "Provides initial-import setup and deployment verification for Figma Make projects, helping teams prepare reliable production and preview deployments.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
