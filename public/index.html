@@ -5,288 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fundo San Carlos - Control de pH (Lechería)</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
-  <style>
-    :root {
-      --bg: #f4f7fa;
-      --panel: #ffffff;
-      --border: #e2e8f0;
-      --text: #1e293b;
-      --muted: #64748b;
-      --primary: #0284c7;
-      --primary-hover: #0369a1;
-      --green: #16a34a;
-      --yellow: #d97706;
-      --red: #dc2626;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      padding: 20px;
-    }
-
-    header {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-    }
-
-    .brand {
-      font-size: 1.1rem;
-      letter-spacing: 0.5px;
-      font-weight: 800;
-      color: #0f172a;
-    }
-    .brand span { color: var(--primary); }
-
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .sensor-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-      color: #166534;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-    }
-
-    .dot-live {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
-    }
-
-    select, input, button {
-      background: #ffffff;
-      color: var(--text);
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 0.9rem;
-    }
-
-    input:focus, select:focus {
-      outline: 2px solid rgba(2, 132, 199, 0.25);
-      border-color: var(--primary);
-    }
-
-    button {
-      cursor: pointer;
-      font-weight: 600;
-      transition: 0.15s;
-    }
-    button:hover { background: #f1f5f9; }
-
-    .btn-primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #ffffff;
-    }
-    .btn-primary:hover { background: var(--primary-hover); }
-
-    .btn-danger {
-      background: #fee2e2;
-      border-color: #fca5a5;
-      color: #991b1b;
-    }
-    .btn-danger:hover { background: #fecaca; }
-
-    .grid-top {
-      display: grid;
-      grid-template-columns: 320px 1fr;
-      gap: 20px;
-      margin-bottom: 20px;
-    }
-
-    @media (max-width: 900px) {
-      .grid-top { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-      margin-bottom: 20px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
-
-    .card h2 {
-      font-size: 0.9rem;
-      color: var(--primary);
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-      font-weight: 700;
-      margin-bottom: 14px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
-    }
-
-    .form-group { margin-bottom: 12px; }
-    .form-group label {
-      display: block;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 4px;
-      text-transform: uppercase;
-    }
-    .form-group input, .form-group select { width: 100%; }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.88rem;
-    }
-    th, td {
-      text-align: left;
-      padding: 10px 8px;
-      border-bottom: 1px solid var(--border);
-    }
-    th {
-      color: var(--muted);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      background: #f8fafc;
-    }
-    tbody tr:hover { background: #f8fafc; }
-
-    .badge {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-    .badge-ok { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-    .badge-warn { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
-    .badge-crit { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 14px;
-    }
-
-    .kpi {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-    }
-    .kpi.highlight {
-      background: #f0f9ff;
-      border-color: #7dd3fc;
-    }
-    .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
-    .kpi-value { font-size: 1.6rem; font-weight: 800; margin-top: 6px; color: #0f172a; }
-    .kpi.highlight .kpi-value { color: var(--primary); }
-    .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
-
-    .table-wrap { max-height: 320px; overflow-y: auto; }
-    .hidden { display: none !important; }
-
-    .alert-item {
-      padding: 10px 12px;
-      border-left: 4px solid var(--red);
-      background: #fef2f2;
-      color: #7f1d1d;
-      margin-bottom: 8px;
-      font-size: 0.85rem;
-      border-radius: 6px;
-    }
-
-    /* Grilla para los 5 gráficos de tendencia respetando el estilo actual */
-    .tendencias-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-    @media (max-width: 900px) {
-      .tendencias-grid { grid-template-columns: 1fr; }
-    }
-    .tendencia-box {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-      background: var(--panel);
-    }
-    .tendencia-full {
-      grid-column: 1 / -1;
-    }
-    .tendencia-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-    }
-    .tendencia-head h3 {
-      font-size: 0.82rem;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      color: var(--muted);
-      font-weight: 700;
-    }
-    .tendencia-val {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text);
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      padding: 2px 9px;
-      border-radius: 999px;
-    }
-    .tendencia-canvas {
-      position: relative;
-      height: 220px;
-      width: 100%;
-    }
-  </style>
   <link rel="stylesheet" href="/design.css" />
 </head>
 <body>
-  <aside class="sidebar" aria-label="Navegación principal">
-    <a class="sidebar-brand" href="#inicio"><span class="brand-symbol" aria-hidden="true">S<span>C</span></span><span>San Carlos<small>GESTIÓN LECHERA</small></span></a>
+  <aside class="sidebar" id="menuPrincipal" aria-label="Navegación principal">
+    <a class="sidebar-brand sidebar__marca" href="#inicio">
+      <span class="brand-symbol sidebar__logo" aria-hidden="true">SC</span>
+      <span class="sidebar__titulo">San Carlos<small>GESTIÓN LECHERA</small></span>
+    </a>
     <div class="nav-caption">ESPACIO DE TRABAJO</div>
-    <nav>
-      <a id="navUmbrales" class="hidden" href="#seccionUmbrales"><span aria-hidden="true">⇄</span> Umbrales conectados</a>
-      <a id="navInicio" class="nav-active" href="#inicio"><span aria-hidden="true">▦</span> Vista general</a>
-      <a id="navMuestras" href="#topGrid"><span aria-hidden="true">≡</span> Muestras de calidad</a>
-      <a id="navRegistros" class="hidden" href="#cardRegistros"><span aria-hidden="true">▤</span> Mis registros</a>
-      <a id="navGrafico" href="#cardGrafico"><span aria-hidden="true">↗</span> Tendencias de calidad</a>
-      <a id="navAlertas" href="#cardAlertas"><span aria-hidden="true">△</span> Centro de alertas</a>
-      <a id="navPrecios" href="#cardPrecios"><span aria-hidden="true">$</span> Valorización</a>
+    <nav aria-label="Secciones del panel">
+      <ul class="sidebar__nav">
+        <li><a id="navUmbrales" class="hidden" href="#seccionUmbrales"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><circle cx="12" cy="4" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="20" r="2"/></svg></span>Umbrales conectados</a></li>
+        <li><a id="navInicio" class="nav-active" href="#inicio"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>Vista general</a></li>
+        <li><a id="navMuestras" href="#topGrid"><span aria-hidden="true">≡</span> Muestras de calidad</a></li>
+        <li><a id="navRegistros" class="hidden" href="#cardRegistros"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8 11h8"/><path d="M8 16h6"/></svg></span>Mis registros</a></li>
+        <li><a id="navGrafico" href="#cardGrafico"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>Tendencias de calidad</a></li>
+        <li><a id="navAlertas" href="#cardAlertas"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>Centro de alertas</a></li>
+        <li><a id="navPrecios" href="#cardPrecios"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>Valorización</a></li>
+      </ul>
     </nav>
     <div class="farm-note"><span class="farm-line" aria-hidden="true">⌁</span><strong>Calidad desde el origen.</strong><p>Cada muestra cuenta para una mejor producción.</p><span class="farm-tag">FUNDO SAN CARLOS · CHILE</span></div>
     <div class="sidebar-bottom"><span class="avatar">SC</span><div><strong>Equipo San Carlos</strong><small>Control de producción</small></div></div>
   </aside>
   <main id="inicio">
-  <header>
-    <div class="breadcrumb">Mi fundo <span>/</span> <strong id="breadcrumbActual">Vista general</strong></div>
-    <div class="controls">
+  <header class="encabezado">
+    <div class="breadcrumb migas">Mi fundo <span>/</span> <strong id="breadcrumbActual">Vista general</strong></div>
+    <div class="controls encabezado__usuario">
       <div class="sensor-status" id="sensorStatus">
         <span class="dot-live"></span>
         <span>Simulador de sensores</span>
@@ -300,13 +45,13 @@
       </select>
     </div>
   </header>
-  <section class="page-heading">
-    <div>
+  <section class="page-heading pagina__cab">
+    <div class="pagina__cab-texto">
       <div class="eyebrow" id="headingEyebrow">CONTROL DE CALIDAD</div>
       <h1 id="headingTitle">Una mirada a tu producción<span>.</span></h1>
       <p id="headingDesc">Monitorea la calidad de tu leche y toma mejores decisiones.</p>
     </div>
-    <a class="heading-action" id="headingAction" href="#cardFormulario">+ Registrar muestra</a>
+    <a class="heading-action" id="headingAction" href="#cardFormulario"><svg class="heading-action__icono" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Registrar muestra</a>
   </section>
   <section class="card umbrales-card" id="seccionUmbrales" aria-label="Sección 1: umbrales conectados">
     <div class="umbrales-head">
@@ -420,12 +165,12 @@
               <th>LOTE</th>
               <th>PH</th>
               <th>TEMP (°C)</th>
-              <th>RCS (cel/mL)</th>
-              <th>UFC (UFC/mL)</th>
+              <th>CE 25 °C (mS/cm)</th>
+              <th>GRASA (%)</th>
               <th>LITROS</th>
               <th>ORIGEN</th>
               <th>ALERTAS</th>
-              <th>ESTADO pH</th>
+              <th>ESTADO</th>
               <th id="thAccion" class="hidden">ACCIÓN</th>
             </tr>
           </thead>
@@ -437,7 +182,7 @@
 
   <!-- Gráficos de Tendencia por Parámetro -->
   <div class="card" id="cardGrafico">
-    <h2 id="tituloGrafico">📈 Tendencias de Calidad (pH, Conductividad, RCS, UFC y Proteína)</h2>
+    <h2 id="tituloGrafico">📈 Tendencias de Calidad (pH, Temp., CE 25 °C y Grasa)</h2>
     <div class="tendencias-grid">
       <div class="tendencia-box tendencia-full">
         <div class="tendencia-head">
@@ -451,41 +196,31 @@
 
       <div class="tendencia-box">
         <div class="tendencia-head">
-          <h3>Conductividad Eléctrica (mS/cm)</h3>
+          <h3>Temperatura (°C)</h3>
+          <span class="tendencia-val" id="valTemp">—</span>
+        </div>
+        <div class="tendencia-canvas">
+          <canvas id="tempChart" role="img" aria-label="Tendencia de temperatura de la leche"></canvas>
+        </div>
+      </div>
+
+      <div class="tendencia-box">
+        <div class="tendencia-head">
+          <h3>CE 25 °C (mS/cm)</h3>
           <span class="tendencia-val" id="valCond">—</span>
         </div>
         <div class="tendencia-canvas">
-          <canvas id="condChart" role="img" aria-label="Tendencia de conductividad eléctrica"></canvas>
+          <canvas id="condChart" role="img" aria-label="Tendencia de conductividad eléctrica a 25 grados"></canvas>
         </div>
       </div>
 
-      <div class="tendencia-box">
+      <div class="tendencia-box tendencia-full">
         <div class="tendencia-head">
-          <h3>Células Somáticas · RCS (cel/mL)</h3>
-          <span class="tendencia-val" id="valRcs">—</span>
+          <h3>Grasa (%)</h3>
+          <span class="tendencia-val" id="valGrasa">—</span>
         </div>
         <div class="tendencia-canvas">
-          <canvas id="rcsChart" role="img" aria-label="Tendencia de recuento de células somáticas"></canvas>
-        </div>
-      </div>
-
-      <div class="tendencia-box">
-        <div class="tendencia-head">
-          <h3>Recuento Bacteriano · UFC (UFC/mL)</h3>
-          <span class="tendencia-val" id="valUfc">—</span>
-        </div>
-        <div class="tendencia-canvas">
-          <canvas id="ufcChart" role="img" aria-label="Tendencia de unidades formadoras de colonias"></canvas>
-        </div>
-      </div>
-
-      <div class="tendencia-box">
-        <div class="tendencia-head">
-          <h3>Proteína (%)</h3>
-          <span class="tendencia-val" id="valProt">—</span>
-        </div>
-        <div class="tendencia-canvas">
-          <canvas id="protChart" role="img" aria-label="Tendencia del porcentaje de proteína"></canvas>
+          <canvas id="grasaChart" role="img" aria-label="Tendencia del porcentaje de grasa"></canvas>
         </div>
       </div>
     </div>
@@ -497,11 +232,9 @@
       <h2 id="tituloRegistros" style="margin:0; border:none; padding:0;">📋 Registros por parámetro</h2>
       <div id="tabsRegistros" style="display:flex; gap:6px; flex-wrap:wrap;">
         <button type="button" data-tipo="pH" aria-pressed="true">pH</button>
-        <button type="button" data-tipo="temperatura" aria-pressed="false">Temperatura</button>
-        <button type="button" data-tipo="conductividad" aria-pressed="false">Conductividad</button>
-        <button type="button" data-tipo="RCS" aria-pressed="false">RCS</button>
-        <button type="button" data-tipo="UFC" aria-pressed="false">UFC</button>
-        <button type="button" data-tipo="proteina" aria-pressed="false">Proteína</button>
+        <button type="button" data-tipo="temperatura" aria-pressed="false">Temp.</button>
+        <button type="button" data-tipo="conductividad" aria-pressed="false">CE 25 °C</button>
+        <button type="button" data-tipo="grasa" aria-pressed="false">Grasa</button>
       </div>
     </div>
     <div class="table-wrap" id="contenedorRegistros"></div>
@@ -607,9 +340,9 @@
         <form id="formUmbrales">
           <div class="form-group"><label for="inputPhCritico">Umbral pH crítico</label><div style="display:flex;gap:6px;"><input type="number" step="0.01" min="0" max="14" id="inputPhCritico" required /><button type="button" class="btn-umbral" data-campo="phCritico">Guardar</button></div></div>
           <div class="form-group"><label for="inputPhMastitis">Umbral pH mastitis</label><div style="display:flex;gap:6px;"><input type="number" step="0.01" min="0" max="14" id="inputPhMastitis" required /><button type="button" class="btn-umbral" data-campo="phMastitis">Guardar</button></div></div>
-          <div class="form-group"><label for="inputRcs">Umbral RCS (cel/mL)</label><div style="display:flex;gap:6px;"><input type="number" min="0" id="inputRcs" required /><button type="button" class="btn-umbral" data-campo="rcs">Guardar</button></div></div>
-          <div class="form-group"><label for="inputUfc">Umbral UFC (UFC/mL)</label><div style="display:flex;gap:6px;"><input type="number" min="0" id="inputUfc" required /><button type="button" class="btn-umbral" data-campo="ufc">Guardar</button></div></div>
           <div class="form-group"><label for="inputTemperatura">Umbral temperatura (°C)</label><div style="display:flex;gap:6px;"><input type="number" step="0.1" min="0" id="inputTemperatura" required /><button type="button" class="btn-umbral" data-campo="temperatura">Guardar</button></div></div>
+          <div class="form-group"><label for="inputConductividad">Umbral CE 25 °C (mS/cm)</label><div style="display:flex;gap:6px;"><input type="number" step="0.01" min="0" id="inputConductividad" required /><button type="button" class="btn-umbral" data-campo="conductividad">Guardar</button></div></div>
+          <div class="form-group"><label for="inputGrasa">Grasa mínima (%)</label><div style="display:flex;gap:6px;"><input type="number" step="0.01" min="0" id="inputGrasa" required /><button type="button" class="btn-umbral" data-campo="grasa">Guardar</button></div></div>
         </form>
       </div>
       <div>
@@ -632,7 +365,7 @@
     let muestraPendiente = null;
     let parametroRegistros = 'pH';
     let registrosActuales = [];
-    let umbralesActuales = { phCritico: 6.5, phMastitis: 6.9, rcs: 200000, ufc: 100000, temperatura: 6 };
+    let umbralesActuales = { phCritico: 6.5, phMastitis: 6.9, temperatura: 6, conductividad: 5.5, grasa: 3.2 };
 
     const NOMBRES_ROL = {
       operador: 'Juan', supervisor: 'María', admin: 'Don Pedro', sensor_esp8266_mock: 'Sensor'
@@ -643,10 +376,8 @@
     const PARAMETRO_POR_TIPO = {
       ph_critico: 'pH',
       sospecha_mastitis: 'pH',
-      alerta_sanitaria: 'RCS',
-      alerta_higiene: 'UFC',
-      alerta_conductividad: 'Conductividad',
-      alerta_proteina: 'Proteína',
+      alerta_conductividad: 'CE 25 °C',
+      alerta_grasa: 'Grasa',
       riesgo_acidificacion: 'Temperatura',
       notificacion_admin: 'Lote'
     };
@@ -715,7 +446,7 @@
             : '📋 Historial de Calidad';
       document.getElementById('tituloGrafico').textContent = rolActual === 'supervisor'
         ? '📈 Tendencias de Calidad (últimas 24 horas)'
-        : '📈 Tendencias de Calidad (pH, Conductividad, RCS, UFC y Proteína)';
+        : '📈 Tendencias de Calidad (pH, Temp., CE 25 °C y Grasa)';
       document.getElementById('tituloRegistros').textContent = esOperador
         ? '📋 Mis registros por parámetro'
         : '📋 Registros por parámetro (todos los lotes)';
@@ -813,9 +544,9 @@
       for (const [id, valor] of Object.entries({
         inputPhCritico: config.phCritico,
         inputPhMastitis: config.phMastitis,
-        inputRcs: config.rcs,
-        inputUfc: config.ufc,
-        inputTemperatura: config.temperatura
+        inputTemperatura: config.temperatura,
+        inputConductividad: config.conductividad,
+        inputGrasa: config.grasa
       })) document.getElementById(id).value = valor;
 
       document.getElementById('tbodyUsuarios').innerHTML = usuarios.map(u => `
@@ -878,10 +609,12 @@
             <td>${escapeHtml(m.lote)}</td>
             <td><strong>${Number(m.valor_ph).toFixed(2)}</strong></td>
             <td>${Number(m.temperatura).toFixed(1)}</td>
-            <td>${m.rcs ? Number(m.rcs).toLocaleString('es-CL') : '—'}</td>
-            <td>${m.ufc ? Number(m.ufc).toLocaleString('es-CL') : '—'}</td>
+            <td>${m.conductividad != null ? Number(m.conductividad).toFixed(2) : '—'}</td>
+            <td>${m.grasa != null ? Number(m.grasa).toFixed(2) : '—'}</td>
             <td>${m.volumen_litros}</td>
-            <td>${m.origen === 'sensor_mock' ? 'Sensor pH' : 'Manual'}</td>
+            <td>${m.origen === 'sensor_mock'
+              ? '<span class="origen origen--medido">Medido</span>'
+              : '<span class="origen origen--estimado">Estimado</span>'}</td>
             <td>${renderAlertasFila(alertas)}</td>
             <td><span class="badge ${badgeClass}">${escapeHtml(m.estado)}</span>${m.estado_lote === 'RECHAZADO' ? ' <span class="badge badge-crit">Separado</span>' : ''}</td>
             ${accionTd}
@@ -915,6 +648,21 @@
       }
       const umbral = Number(umbralesActuales[tipo.toLowerCase()]);
       if (!Number.isFinite(umbral) || umbral <= 0) return 'ok';
+      if (tipo === 'grasa') {
+        if (n < umbral) return 'crit';
+        if (n < umbral + 0.2) return 'warn';
+        return 'ok';
+      }
+      if (tipo === 'temperatura') {
+        if (n > umbral) return 'crit';
+        if (n > umbral - 1) return 'warn';
+        return 'ok';
+      }
+      if (tipo === 'conductividad') {
+        if (n > umbral) return 'crit';
+        if (n > umbral - 0.2) return 'warn';
+        return 'ok';
+      }
       if (n > umbral) return 'crit';
       if (n > umbral * 0.8) return 'warn';
       return 'ok';
@@ -931,12 +679,14 @@
 
       cont.innerHTML = recientes.map((m) => {
         const ph = Number(m.valor_ph);
-        const rcs = Number(m.rcs || 0);
-        const ufc = Number(m.ufc || 0);
+        const temperatura = Number(m.temperatura);
+        const conductividad = m.conductividad != null ? Number(m.conductividad) : null;
+        const grasa = m.grasa != null ? Number(m.grasa) : null;
         const metricas = [
           { tipo: 'pH', etiqueta: 'pH', valor: Number.isFinite(ph) ? ph.toFixed(2) : '—', unidad: '', estado: estadoMetrica('pH', ph) },
-          { tipo: 'RCS', etiqueta: 'RCS', valor: rcs > 0 ? rcs.toLocaleString('es-CL') : '—', unidad: 'cel/mL', estado: rcs > 0 ? estadoMetrica('RCS', rcs) : 'sin' },
-          { tipo: 'UFC', etiqueta: 'UFC', valor: ufc > 0 ? ufc.toLocaleString('es-CL') : '—', unidad: 'UFC/mL', estado: ufc > 0 ? estadoMetrica('UFC', ufc) : 'sin' }
+          { tipo: 'temperatura', etiqueta: 'Temp.', valor: Number.isFinite(temperatura) ? temperatura.toFixed(1) : '—', unidad: '°C', estado: estadoMetrica('temperatura', temperatura) },
+          { tipo: 'conductividad', etiqueta: 'CE 25 °C', valor: conductividad !== null && Number.isFinite(conductividad) ? conductividad.toFixed(2) : '—', unidad: 'mS/cm', estado: conductividad !== null ? estadoMetrica('conductividad', conductividad) : 'sin' },
+          { tipo: 'grasa', etiqueta: 'Grasa', valor: grasa !== null && Number.isFinite(grasa) ? grasa.toFixed(2) : '—', unidad: '%', estado: grasa !== null ? estadoMetrica('grasa', grasa) : 'sin' }
         ];
         const alertas = m.alertas || [];
         const estados = metricas.map((x) => x.estado);
@@ -951,7 +701,7 @@
         const resumenAlertas = alertas.length
           ? `${alertas.length} alerta${alertas.length === 1 ? '' : 's'}${parametrosAlerta.length ? ' · ' + parametrosAlerta.join(', ') : ''}`
           : 'Sin alertas registradas';
-        const limitesTexto = `Umbrales · pH ${Number(umbralesActuales.phCritico).toFixed(2)}–${Number(umbralesActuales.phMastitis).toFixed(2)} · RCS ${Number(umbralesActuales.rcs).toLocaleString('es-CL')} · UFC ${Number(umbralesActuales.ufc).toLocaleString('es-CL')}`;
+        const limitesTexto = `Umbrales · pH ${Number(umbralesActuales.phCritico).toFixed(2)}–${Number(umbralesActuales.phMastitis).toFixed(2)} · Temp. ${Number(umbralesActuales.temperatura).toFixed(1)} °C · CE ${Number(umbralesActuales.conductividad).toFixed(2)} mS/cm · Grasa ≥ ${Number(umbralesActuales.grasa).toFixed(2)}%`;
         const fechaObj = new Date(m.fecha);
         const fecha = `${String(fechaObj.getDate()).padStart(2, '0')}/${String(fechaObj.getMonth() + 1).padStart(2, '0')} · ${String(fechaObj.getHours()).padStart(2, '0')}:${String(fechaObj.getMinutes()).padStart(2, '0')}`;
 
@@ -976,7 +726,7 @@
         const yNivel = 90 + (altoVisor - altoNivel);
 
         return `
-          <article class="umbral-node" data-estado="${estadoNodo}">
+          <article class="umbral-node" data-estado="${estadoNodo}" data-origen="${escapeHtml(m.origen || 'sensor_mock')}">
             <div class="tank-wrap">
               <svg class="tank-svg" viewBox="0 0 260 280" role="presentation" aria-hidden="true">
                 <rect x="60" y="238" width="9" height="30" rx="2" fill="url(#tankAceroOscuro)"/>
@@ -1070,7 +820,7 @@
       };
       const valorTexto = (r) => {
         const n = Number(r.valor);
-        if (r.tipo === 'pH' || r.tipo === 'conductividad' || r.tipo === 'proteina') return n.toFixed(2);
+        if (r.tipo === 'pH' || r.tipo === 'conductividad' || r.tipo === 'grasa') return n.toFixed(2);
         if (r.tipo === 'temperatura') return n.toFixed(1);
         return n.toLocaleString('es-CL');
       };
@@ -1096,7 +846,9 @@
                 <td><strong>${valorTexto(r)} ${escapeHtml(r.unidad || '')}</strong></td>
                 <td>${escapeHtml(umbralTexto(r.umbral))}</td>
                 <td>${badgeRegistro(r.estado)}</td>
-                <td>${r.origen === 'sensor' ? 'Sensor' : 'Manual'}</td>
+                <td>${r.origen === 'sensor'
+                  ? '<span class="origen origen--medido">Medido</span>'
+                  : '<span class="origen origen--estimado">Estimado</span>'}</td>
                 <td>${escapeHtml(NOMBRES_ROL[r.registrado_por] || r.registrado_por || '—')}</td>
               </tr>
             `).join('')}
@@ -1163,17 +915,15 @@
       const labels = ordenadas.map(m => new Date(m.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }));
       const ultima = ordenadas[ordenadas.length - 1];
 
-      const umbralPh = Number(document.getElementById('inputPhCritico').value || 6.5);
-      const umbralRcs = Number(document.getElementById('inputRcs').value || 200000);
-      const umbralUfc = Number(document.getElementById('inputUfc').value || 100000);
-      const umbralCond = 5.5;
-      const umbralProt = 3.1;
+      const umbralPh = Number(umbralesActuales.phCritico);
+      const umbralTemp = Number(umbralesActuales.temperatura);
+      const umbralCond = Number(umbralesActuales.conductividad);
+      const umbralGrasa = Number(umbralesActuales.grasa);
 
       document.getElementById('valPh').textContent = ultima ? Number(ultima.valor_ph).toFixed(2) : '—';
+      document.getElementById('valTemp').textContent = ultima && ultima.temperatura != null ? `${Number(ultima.temperatura).toFixed(1)} °C` : '—';
       document.getElementById('valCond').textContent = ultima && ultima.conductividad != null ? `${Number(ultima.conductividad).toFixed(2)} mS/cm` : '—';
-      document.getElementById('valRcs').textContent = ultima && ultima.rcs != null ? `${Number(ultima.rcs).toLocaleString('es-CL')} cel/mL` : '—';
-      document.getElementById('valUfc').textContent = ultima && ultima.ufc != null ? `${Number(ultima.ufc).toLocaleString('es-CL')} UFC/mL` : '—';
-      document.getElementById('valProt').textContent = ultima && ultima.proteina != null ? `${Number(ultima.proteina).toFixed(2)}%` : '—';
+      document.getElementById('valGrasa').textContent = ultima && ultima.grasa != null ? `${Number(ultima.grasa).toFixed(2)}%` : '—';
 
       const valoresPh = ordenadas.map(m => m.valor_ph);
       dibujarLineaTendencia({
@@ -1190,55 +940,42 @@
       });
 
       dibujarLineaTendencia({
+        canvasId: 'tempChart',
+        labels,
+        data: ordenadas.map(m => m.temperatura ?? null),
+        label: 'Temperatura (°C)',
+        color: '#d97706',
+        bgColor: 'rgba(217, 119, 6, 0.08)',
+        umbral: umbralTemp,
+        umbralLabel: `Límite alerta (${umbralTemp} °C)`,
+        minY: 0,
+        maxY: Math.max(12, umbralTemp + 4)
+      });
+
+      dibujarLineaTendencia({
         canvasId: 'condChart',
         labels,
         data: ordenadas.map(m => m.conductividad ?? null),
-        label: 'Conductividad (mS/cm)',
+        label: 'CE 25 °C (mS/cm)',
         color: '#0284c7',
         bgColor: 'rgba(2, 132, 199, 0.08)',
         umbral: umbralCond,
         umbralLabel: `Límite alerta (${umbralCond} mS/cm)`,
         minY: 3.8,
-        maxY: 7.0
+        maxY: Math.max(7.0, umbralCond + 1.5)
       });
 
       dibujarLineaTendencia({
-        canvasId: 'rcsChart',
+        canvasId: 'grasaChart',
         labels,
-        data: ordenadas.map(m => m.rcs ?? null),
-        label: 'RCS (cel/mL)',
-        color: '#d97706',
-        bgColor: 'rgba(217, 119, 6, 0.08)',
-        umbral: umbralRcs,
-        umbralLabel: `Límite crítico (${umbralRcs.toLocaleString('es-CL')})`,
-        minY: 0,
-        maxY: Math.max(umbralRcs * 1.4, 300000)
-      });
-
-      dibujarLineaTendencia({
-        canvasId: 'ufcChart',
-        labels,
-        data: ordenadas.map(m => m.ufc ?? null),
-        label: 'UFC (UFC/mL)',
-        color: '#7c3aed',
-        bgColor: 'rgba(124, 58, 237, 0.08)',
-        umbral: umbralUfc,
-        umbralLabel: `Límite crítico (${umbralUfc.toLocaleString('es-CL')})`,
-        minY: 0,
-        maxY: Math.max(umbralUfc * 1.6, 180000)
-      });
-
-      dibujarLineaTendencia({
-        canvasId: 'protChart',
-        labels,
-        data: ordenadas.map(m => m.proteina ?? null),
-        label: 'Proteína (%)',
+        data: ordenadas.map(m => m.grasa ?? null),
+        label: 'Grasa (%)',
         color: '#16a34a',
         bgColor: 'rgba(22, 163, 74, 0.08)',
-        umbral: umbralProt,
-        umbralLabel: `Mínimo óptimo (${umbralProt}%)`,
-        minY: 2.6,
-        maxY: 3.9
+        umbral: umbralGrasa,
+        umbralLabel: `Mínimo óptimo (${umbralGrasa}%)`,
+        minY: 2.5,
+        maxY: Math.max(4.2, umbralGrasa + 0.8)
       });
     }
 
@@ -1271,8 +1008,8 @@
           ? 'Operador: Juan.' : `Registrado por ${quien}.`;
         const parametro = a.parametro || PARAMETRO_POR_TIPO[a.tipo] || 'Calidad';
         const encabezado = a.destinatario === 'ADMIN'
-          ? `🚨 ${escapeHtml(a.mensaje)}`
-          : `🚨 ALERTA ${escapeHtml(parametro.toUpperCase())}${a.severidad === 'critica' ? ' CRÍTICA' : ''}: ${escapeHtml(a.lote || 'calidad')}`;
+          ? escapeHtml(a.mensaje)
+          : `ALERTA ${escapeHtml(parametro.toUpperCase())}${a.severidad === 'critica' ? ' CRÍTICA' : ''}: ${escapeHtml(a.lote || 'calidad')}`;
         const detalle = a.destinatario === 'ADMIN'
           ? `${escapeHtml(a.detalle || a.mensaje)} Supervisor: ${escapeHtml(a.enviada_por || 'María')}. ${autor}`
           : `${escapeHtml(a.detalle || a.mensaje)} Registrado por ${escapeHtml(quien)}.`;
@@ -1453,9 +1190,9 @@
       const campos = {
         phCritico: 'inputPhCritico',
         phMastitis: 'inputPhMastitis',
-        rcs: 'inputRcs',
-        ufc: 'inputUfc',
-        temperatura: 'inputTemperatura'
+        temperatura: 'inputTemperatura',
+        conductividad: 'inputConductividad',
+        grasa: 'inputGrasa'
       };
       const campo = boton.dataset.campo;
       try {

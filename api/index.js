@@ -20,16 +20,14 @@ const LOTES_INICIALES = [
   { codigo: 'ESTANQUE-A', descripcion: 'Estanque de frío principal', capacidad_litros: 2000 },
   { codigo: 'ESTANQUE-B', descripcion: 'Estanque de frío secundario', capacidad_litros: 1500 }
 ];
-const TIPOS_SENSOR = ['pH', 'temperatura', 'conductividad', 'RCS', 'UFC', 'proteina'];
+const TIPOS_SENSOR = ['pH', 'temperatura', 'conductividad', 'grasa'];
 const TIPOS_TIEMPO_REAL = ['pH', 'temperatura', 'conductividad'];
-const TIPOS_LABORATORIO = ['RCS', 'UFC', 'proteina'];
+const TIPOS_LABORATORIO = ['grasa'];
 const UNIDADES = {
-  pH: 'pH',
+  pH: '',
   temperatura: '°C',
   conductividad: 'mS/cm',
-  RCS: 'cel/mL',
-  UFC: 'UFC/mL',
-  proteina: '%'
+  grasa: '%'
 };
 const VOLUMENES_POR_LOTE = {
   'ESTANQUE-A': 1000,
@@ -38,11 +36,9 @@ const VOLUMENES_POR_LOTE = {
 const UMBRALES = {
   phCritico: 6.5,
   phMastitis: 6.9,
-  rcs: 200000,
-  ufc: 100000,
   temperatura: 6,
   conductividad: 5.5,
-  proteina: 3.1
+  grasa: 3.2
 };
 const ESTADOS_LOTE = ['APROBADO', 'RECHAZADO', 'EN_REVISION'];
 const ACCIONES_ALERTA = ['RECHAZAR_LOTE', 'LLAMAR_LABORATORIO', 'IGNORAR'];
@@ -66,7 +62,7 @@ const lecturaSchema = new mongoose.Schema({
   sensorId: { type: String, required: true, index: true },
   tipo: { type: String, required: true, enum: TIPOS_SENSOR },
   valor: { type: Number, required: true },
-  unidad: { type: String, required: true },
+  unidad: { type: String, default: '' },
   fecha: { type: Date, default: Date.now, index: true }
 });
 
@@ -75,9 +71,7 @@ const muestraSchema = new mongoose.Schema({
   ph: { type: Number, required: true, min: 0, max: 14 },
   temperatura: { type: Number, required: true },
   conductividad: { type: Number, default: 4.8, min: 0 },
-  rcs: { type: Number, default: 0, min: 0 },
-  ufc: { type: Number, default: 0, min: 0 },
-  proteina: { type: Number, default: 3.35, min: 0 },
+  grasa: { type: Number, default: 3.6, min: 0 },
   estado: { type: String, required: true },
   incidencia: { type: String, trim: true },
   estado_lote: { type: String, enum: ['APROBADO', 'RECHAZADO'], default: 'APROBADO' },
@@ -96,7 +90,7 @@ muestraSchema.virtual('valor_ph').get(function () {
 const alertaSchema = new mongoose.Schema({
   muestra_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Muestra', required: true },
   tipo: { type: String, required: true },
-  parametro: { type: String, enum: ['pH', 'temperatura', 'conductividad', 'RCS', 'UFC', 'proteina'], default: 'pH' },
+  parametro: { type: String, enum: ['pH', 'temperatura', 'conductividad', 'grasa'], default: 'pH' },
   unidad: { type: String },
   mensaje: { type: String, required: true },
   severidad: {
@@ -133,11 +127,9 @@ const configSchema = new mongoose.Schema({
   clave: { type: String, required: true, unique: true, default: 'umbrales' },
   phCritico: { type: Number, required: true },
   phMastitis: { type: Number, required: true },
-  rcs: { type: Number, required: true },
-  ufc: { type: Number, required: true },
   temperatura: { type: Number, required: true },
   conductividad: { type: Number, default: 5.5 },
-  proteina: { type: Number, default: 3.1 }
+  grasa: { type: Number, default: 3.2 }
 });
 
 const Sensor = mongoose.models.Sensor || mongoose.model('Sensor', sensorSchema);
@@ -150,13 +142,11 @@ const Config = mongoose.models.Config || mongoose.model('Config', configSchema);
 // ==========================================
 // 3. LÓGICA DE CALIDAD
 // ==========================================
-function evaluarCalidad(ph, temperatura, rcs, ufc, conductividad, proteina) {
+function evaluarCalidad(ph, temperatura, conductividad, grasa) {
   const phNum = Number(ph);
   const tempNum = Number(temperatura);
-  const rcsNum = Number(rcs || 0);
-  const ufcNum = Number(ufc || 0);
   const condNum = conductividad === undefined || conductividad === null ? null : Number(conductividad);
-  const protNum = proteina === undefined || proteina === null ? null : Number(proteina);
+  const grasaNum = grasa === undefined || grasa === null ? null : Number(grasa);
   const alertas = [];
 
   let estado = 'ÓPTIMO';
@@ -168,7 +158,7 @@ function evaluarCalidad(ph, temperatura, rcs, ufc, conductividad, proteina) {
     alertas.push({
       tipo: 'ph_critico',
       parametro: 'pH',
-      unidad: 'pH',
+      unidad: '',
       mensaje: 'Leche cortada',
       detalle: `pH ${phNum.toFixed(2)} (crítico; límite ${UMBRALES.phCritico})`,
       severidad: 'critica',
@@ -181,7 +171,7 @@ function evaluarCalidad(ph, temperatura, rcs, ufc, conductividad, proteina) {
     alertas.push({
       tipo: 'sospecha_mastitis',
       parametro: 'pH',
-      unidad: 'pH',
+      unidad: '',
       mensaje: 'Posible mastitis',
       detalle: `pH ${phNum.toFixed(2)} (sospecha de mastitis; límite ${UMBRALES.phMastitis})`,
       severidad: 'alta',
@@ -191,32 +181,6 @@ function evaluarCalidad(ph, temperatura, rcs, ufc, conductividad, proteina) {
   } else if (phNum <= 6.6) {
     estado = 'ATENCIÓN';
     precio_litro = 400;
-  }
-
-  if (rcsNum > UMBRALES.rcs) {
-    alertas.push({
-      tipo: 'alerta_sanitaria',
-      parametro: 'RCS',
-      unidad: 'cel/mL',
-      mensaje: 'Sanidad: mastitis',
-      detalle: `RCS ${rcsNum.toLocaleString('es-CL')} cel/mL (límite ${UMBRALES.rcs.toLocaleString('es-CL')})`,
-      severidad: 'alta',
-      valor_observado: rcsNum,
-      umbral: UMBRALES.rcs
-    });
-  }
-
-  if (ufcNum > UMBRALES.ufc) {
-    alertas.push({
-      tipo: 'alerta_higiene',
-      parametro: 'UFC',
-      unidad: 'UFC/mL',
-      mensaje: 'Higiene: revisar ordeño/enfriamiento',
-      detalle: `UFC ${ufcNum.toLocaleString('es-CL')} UFC/mL (límite ${UMBRALES.ufc.toLocaleString('es-CL')})`,
-      severidad: 'media',
-      valor_observado: ufcNum,
-      umbral: UMBRALES.ufc
-    });
   }
 
   if (tempNum > UMBRALES.temperatura) {
@@ -237,24 +201,24 @@ function evaluarCalidad(ph, temperatura, rcs, ufc, conductividad, proteina) {
       tipo: 'alerta_conductividad',
       parametro: 'conductividad',
       unidad: 'mS/cm',
-      mensaje: 'Conductividad elevada',
-      detalle: `Conductividad ${condNum.toFixed(2)} mS/cm (límite ${UMBRALES.conductividad} mS/cm)`,
+      mensaje: 'CE 25 °C elevada',
+      detalle: `CE 25 °C ${condNum.toFixed(2)} mS/cm (límite ${UMBRALES.conductividad} mS/cm)`,
       severidad: 'media',
       valor_observado: condNum,
       umbral: UMBRALES.conductividad
     });
   }
 
-  if (protNum !== null && Number.isFinite(protNum) && protNum > 0 && protNum < UMBRALES.proteina) {
+  if (grasaNum !== null && Number.isFinite(grasaNum) && grasaNum > 0 && grasaNum < UMBRALES.grasa) {
     alertas.push({
-      tipo: 'alerta_proteina',
-      parametro: 'proteina',
+      tipo: 'alerta_grasa',
+      parametro: 'grasa',
       unidad: '%',
-      mensaje: 'Proteína bajo mínimo óptimo',
-      detalle: `Proteína ${protNum.toFixed(2)}% (mínimo ${UMBRALES.proteina}%)`,
+      mensaje: 'Grasa bajo mínimo óptimo',
+      detalle: `Grasa ${grasaNum.toFixed(2)}% (mínimo ${UMBRALES.grasa}%)`,
       severidad: 'media',
-      valor_observado: protNum,
-      umbral: UMBRALES.proteina
+      valor_observado: grasaNum,
+      umbral: UMBRALES.grasa
     });
   }
 
@@ -287,11 +251,9 @@ async function cargarUmbrales() {
   Object.assign(UMBRALES, {
     phCritico: doc.phCritico,
     phMastitis: doc.phMastitis,
-    rcs: doc.rcs,
-    ufc: doc.ufc,
     temperatura: doc.temperatura,
     conductividad: doc.conductividad ?? UMBRALES.conductividad,
-    proteina: doc.proteina ?? UMBRALES.proteina
+    grasa: doc.grasa ?? UMBRALES.grasa
   });
 }
 
@@ -299,9 +261,7 @@ function umbralMedicion(tipo) {
   if (tipo === 'pH') return { critico: UMBRALES.phCritico, mastitis: UMBRALES.phMastitis };
   if (tipo === 'temperatura') return UMBRALES.temperatura;
   if (tipo === 'conductividad') return UMBRALES.conductividad;
-  if (tipo === 'RCS') return UMBRALES.rcs;
-  if (tipo === 'UFC') return UMBRALES.ufc;
-  if (tipo === 'proteina') return UMBRALES.proteina;
+  if (tipo === 'grasa') return UMBRALES.grasa;
   return null;
 }
 
@@ -315,7 +275,7 @@ function clasificarMedicion(tipo, valor) {
   }
   const umbral = umbralMedicion(tipo);
   if (umbral === null) return 'SIN_DATOS';
-  if (tipo === 'proteina') return n < umbral ? 'ALERTA' : 'NORMAL';
+  if (tipo === 'grasa') return n < umbral ? 'ALERTA' : 'NORMAL';
   return n > umbral ? 'ALERTA' : 'NORMAL';
 }
 
@@ -340,20 +300,10 @@ function generarValor(tipo) {
       ? +(4.3 + Math.random() * 0.9).toFixed(2)
       : +(5.6 + Math.random() * 1.2).toFixed(2);
   }
-  if (tipo === 'RCS') {
+  if (tipo === 'grasa') {
     return r < 0.8
-      ? Math.round(60000 + Math.random() * 120000)
-      : Math.round(210000 + Math.random() * 140000);
-  }
-  if (tipo === 'UFC') {
-    return r < 0.8
-      ? Math.round(10000 + Math.random() * 70000)
-      : Math.round(110000 + Math.random() * 140000);
-  }
-  if (tipo === 'proteina') {
-    return r < 0.8
-      ? +(3.20 + Math.random() * 0.45).toFixed(2)
-      : +(2.78 + Math.random() * 0.28).toFixed(2);
+      ? +(3.45 + Math.random() * 0.55).toFixed(2)
+      : +(2.95 + Math.random() * 0.30).toFixed(2);
   }
   throw new Error(`Tipo de sensor desconocido: ${tipo}`);
 }
@@ -420,20 +370,16 @@ async function registrarLecturas(tipos) {
     if (ph === null || temperatura === null) continue;
 
     const conductividad = valorDe('conductividad') ?? generarValor('conductividad');
-    const rcs = valorDe('RCS');
-    const ufc = valorDe('UFC');
-    const proteina = valorDe('proteina') ?? generarValor('proteina');
+    const grasa = valorDe('grasa') ?? generarValor('grasa');
     const volumen_litros = VOLUMENES_POR_LOTE[lote] || Math.round(loteDoc.capacidad_litros * 0.5) || 1000;
-    const evaluacion = evaluarCalidad(ph, temperatura, rcs, ufc, conductividad, proteina);
+    const evaluacion = evaluarCalidad(ph, temperatura, conductividad, grasa);
 
     const muestra = await Muestra.create({
       lote,
       ph,
       temperatura,
       conductividad,
-      rcs: rcs === null ? 0 : rcs,
-      ufc: ufc === null ? 0 : ufc,
-      proteina,
+      grasa,
       estado: evaluacion.estado,
       precio_litro: evaluacion.precio_litro,
       total_estimado: Math.round(evaluacion.precio_litro * volumen_litros),
@@ -500,11 +446,11 @@ async function asegurarDatosIniciales() {
   const sensores = await asegurarSensores();
 
   const base = [
-    { lote: 'ESTANQUE-A', ph: 6.78, temperatura: 4.1, conductividad: 4.62, rcs: 120000, ufc: 25000, proteina: 3.44, offsetMin: 30 },
-    { lote: 'ESTANQUE-A', ph: 6.72, temperatura: 4.3, conductividad: 4.85, rcs: 95000, ufc: 18000, proteina: 3.38, offsetMin: 25 },
-    { lote: 'ESTANQUE-B', ph: 6.55, temperatura: 5.8, conductividad: 5.35, rcs: 150000, ufc: 45000, proteina: 3.18, offsetMin: 20 },
-    { lote: 'ESTANQUE-B', ph: 6.24, temperatura: 8.2, conductividad: 6.25, rcs: 210000, ufc: 120000, proteina: 2.95, offsetMin: 15 },
-    { lote: 'ESTANQUE-A', ph: 6.92, temperatura: 6.4, conductividad: 5.75, rcs: 90000, ufc: 30000, proteina: 3.31, offsetMin: 5 }
+    { lote: 'ESTANQUE-A', ph: 6.78, temperatura: 4.1, conductividad: 4.62, grasa: 3.62, offsetMin: 30 },
+    { lote: 'ESTANQUE-A', ph: 6.72, temperatura: 4.3, conductividad: 4.85, grasa: 3.55, offsetMin: 25 },
+    { lote: 'ESTANQUE-B', ph: 6.55, temperatura: 5.8, conductividad: 5.35, grasa: 3.41, offsetMin: 20 },
+    { lote: 'ESTANQUE-B', ph: 6.24, temperatura: 8.2, conductividad: 6.25, grasa: 3.12, offsetMin: 15 },
+    { lote: 'ESTANQUE-A', ph: 6.92, temperatura: 6.4, conductividad: 5.75, grasa: 3.68, offsetMin: 5 }
   ];
 
   if (await Muestra.countDocuments() === 0) {
@@ -512,7 +458,7 @@ async function asegurarDatosIniciales() {
     for (const item of base) {
       const volumen_litros = VOLUMENES_POR_LOTE[item.lote] || 1000;
       const evaluacion = evaluarCalidad(
-        item.ph, item.temperatura, item.rcs, item.ufc, item.conductividad, item.proteina
+        item.ph, item.temperatura, item.conductividad, item.grasa
       );
       const fecha = new Date(ahora - item.offsetMin * 60000);
 
@@ -521,9 +467,7 @@ async function asegurarDatosIniciales() {
         ph: item.ph,
         temperatura: item.temperatura,
         conductividad: item.conductividad,
-        rcs: item.rcs,
-        ufc: item.ufc,
-        proteina: item.proteina,
+        grasa: item.grasa,
         estado: evaluacion.estado,
         precio_litro: evaluacion.precio_litro,
         total_estimado: Math.round(evaluacion.precio_litro * volumen_litros),
@@ -549,9 +493,7 @@ async function asegurarDatosIniciales() {
         pH: ref.ph,
         temperatura: ref.temperatura,
         conductividad: ref.conductividad,
-        RCS: ref.rcs,
-        UFC: ref.ufc,
-        proteina: ref.proteina
+        grasa: ref.grasa
       };
       return {
         sensorId: sensor.sensorId,
@@ -672,7 +614,7 @@ app.post('/api/lotes', async (req, res, next) => {
       estado: 'APROBADO'
     });
 
-    // Crea automáticamente los 6 sensores simulados para el nuevo estanque
+    // Crea automáticamente los 4 sensores simulados para el nuevo estanque
     await asegurarSensores([nuevoLote.codigo]);
 
     res.status(201).json(nuevoLote);
@@ -753,9 +695,7 @@ app.get('/api/registros', async (req, res, next) => {
         pH: muestra.ph,
         temperatura: muestra.temperatura,
         conductividad: muestra.conductividad,
-        RCS: muestra.rcs,
-        UFC: muestra.ufc,
-        proteina: muestra.proteina
+        grasa: muestra.grasa
       })) {
         if (valor === undefined || valor === null) continue;
         registros.push({
@@ -995,11 +935,9 @@ app.get('/api/config', async (req, res, next) => {
       ? {
           phCritico: doc.phCritico,
           phMastitis: doc.phMastitis,
-          rcs: doc.rcs,
-          ufc: doc.ufc,
           temperatura: doc.temperatura,
           conductividad: doc.conductividad ?? UMBRALES.conductividad,
-          proteina: doc.proteina ?? UMBRALES.proteina
+          grasa: doc.grasa ?? UMBRALES.grasa
         }
       : UMBRALES;
     res.json(valores);
@@ -1013,7 +951,7 @@ app.patch('/api/config', async (req, res, next) => {
     if (!exigirRol(req, res, 'admin')) return;
 
     const actualizacion = {};
-    for (const campo of ['phCritico', 'phMastitis', 'rcs', 'ufc', 'temperatura', 'conductividad', 'proteina']) {
+    for (const campo of ['phCritico', 'phMastitis', 'temperatura', 'conductividad', 'grasa']) {
       if (req.body[campo] === undefined) continue;
       const valor = Number(req.body[campo]);
       if (!Number.isFinite(valor) || valor < 0) {
@@ -1034,11 +972,9 @@ app.patch('/api/config', async (req, res, next) => {
         $set: {
           phCritico: proximo.phCritico,
           phMastitis: proximo.phMastitis,
-          rcs: proximo.rcs,
-          ufc: proximo.ufc,
           temperatura: proximo.temperatura,
           conductividad: proximo.conductividad,
-          proteina: proximo.proteina
+          grasa: proximo.grasa
         }
       },
       { upsert: true }
@@ -1074,9 +1010,7 @@ app.post('/api/muestras', async (req, res, next) => {
       ph,
       temperatura,
       conductividad,
-      rcs,
-      ufc,
-      proteina,
+      grasa,
       volumen_litros,
       registrado_por = 'operador',
       incidencia = ''
@@ -1091,9 +1025,7 @@ app.post('/api/muestras', async (req, res, next) => {
     const tempNum = Number(temperatura);
     const volNum = Number(volumen_litros ?? VOLUMENES_POR_LOTE[lote] ?? loteDoc.capacidad_litros ?? 1000);
     const condNum = conductividad === undefined || conductividad === '' ? generarValor('conductividad') : Number(conductividad);
-    const rcsNum = rcs === undefined || rcs === '' ? generarValor('RCS') : Number(rcs);
-    const ufcNum = ufc === undefined || ufc === '' ? generarValor('UFC') : Number(ufc);
-    const protNum = proteina === undefined || proteina === '' ? generarValor('proteina') : Number(proteina);
+    const grasaNum = grasa === undefined || grasa === '' ? generarValor('grasa') : Number(grasa);
 
     if (!Number.isFinite(phNum) || phNum < 0 || phNum > 14) {
       return res.status(400).json({ error: 'El pH debe ser un número entre 0 y 14.' });
@@ -1104,23 +1036,18 @@ app.post('/api/muestras', async (req, res, next) => {
     if (!Number.isFinite(volNum) || volNum <= 0) {
       return res.status(400).json({ error: 'El volumen debe ser mayor a 0.' });
     }
-    if (!Number.isFinite(rcsNum) || rcsNum < 0 || !Number.isFinite(ufcNum) || ufcNum < 0) {
-      return res.status(400).json({ error: 'RCS y UFC deben ser números mayores o iguales a 0.' });
-    }
-    if (!Number.isFinite(condNum) || condNum < 0 || !Number.isFinite(protNum) || protNum < 0) {
-      return res.status(400).json({ error: 'Conductividad y proteína deben ser números mayores o iguales a 0.' });
+    if (!Number.isFinite(condNum) || condNum < 0 || !Number.isFinite(grasaNum) || grasaNum < 0) {
+      return res.status(400).json({ error: 'La CE 25 °C y la grasa deben ser números mayores o iguales a 0.' });
     }
 
-    const evaluacion = evaluarCalidad(phNum, tempNum, rcsNum, ufcNum, condNum, protNum);
+    const evaluacion = evaluarCalidad(phNum, tempNum, condNum, grasaNum);
     const ahora = new Date();
     const muestra = await Muestra.create({
       lote: loteDoc.codigo,
       ph: +phNum.toFixed(2),
       temperatura: +tempNum.toFixed(1),
       conductividad: +condNum.toFixed(2),
-      rcs: rcsNum,
-      ufc: ufcNum,
-      proteina: +protNum.toFixed(2),
+      grasa: +grasaNum.toFixed(2),
       estado: evaluacion.estado,
       precio_litro: evaluacion.precio_litro,
       total_estimado: Math.round(evaluacion.precio_litro * volNum),
