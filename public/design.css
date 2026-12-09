@@ -910,6 +910,9 @@ header.encabezado {
   --nivel-critico: #b3402f;
   --nivel-critico-texto: #8e2d1e;
   --nivel-critico-fondo: #f8e1dc;
+  --nivel-invalido: #6a4c93;
+  --nivel-invalido-texto: #4f3672;
+  --nivel-invalido-fondo: #eee8f6;
   --nivel-sin-dato-texto: #55605a;
   --nivel-sin-dato-fondo: #f0f2ef;
   --origen-medido: #246550;
@@ -1011,6 +1014,12 @@ header.encabezado {
    ========================================================================== */
 
 #listaAlertas { display: grid; gap: .7rem; }
+
+.alertas-vacio {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
 
 .alert-item {
   --alerta-color: var(--nivel-atencion);
@@ -1151,3 +1160,111 @@ header.encabezado {
   .alert-item::before { top: .85rem; left: .7rem; }
   .alert-item__cab { flex-direction: column; align-items: flex-start; gap: .25rem; }
 }
+
+/* ==========================================================================
+   FASE 5 — FLUJO DEL OPERADOR (día normal de trabajo)
+   Tarjetas vacías en gris hasta "Comenzar Análisis"; alertas como badges
+   dentro del panel INFO; botón de reporte dentro de la tarjeta.
+   ========================================================================== */
+
+/* modo plomo: sin datos (reemplaza el style inline de crearTanqueVacio) */
+.umbral-node[data-estado="sin"] { opacity: .72; filter: grayscale(1); background: #f4f4f5; }
+.umbral-node[data-estado="sin"] .umbral-info { border-color: #d4d4d8; border-top-color: #a1a1aa; background: #ececee; }
+.umbral-node[data-estado="sin"] .umbral-info-title { color: #71717a; }
+.umbral-node[data-estado="sin"] .umbral-info p { color: #71717a; }
+/* sin tag MEDIDO/ESTIMADO cuando aún no hay dato */
+.umbral-node[data-estado="sin"] .monitor-rows li::before { content: ""; border: 0; background: transparent; }
+
+.badge-sin { background: #e8e8ea; color: #5f6064; }
+
+/* badges de alerta dentro del INFO (máx. 3 + '+N') */
+.umbral-alertas { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.umbral-alertas .badge { font-size: 10px; padding: 2px 8px; }
+.umbral-alertas-extra { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+
+/* botón de reporte anclado al fondo del INFO */
+.umbral-info .btn-reportar { margin-top: auto; }
+.umbral-info .btn-reportar.is-enviado { background: #16a34a; border-color: #16a34a; opacity: .9; }
+
+/* ==========================================================================
+   FASE 6 — MODAL DE REPORTE DEL OPERADOR (reemplaza el prompt() nativo)
+   Overlay + tarjeta blanca con los tokens del design system.
+   ========================================================================== */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 1200;
+  display: grid; place-items: center; padding: 16px;
+  background: rgba(18, 32, 26, .55); backdrop-filter: blur(2px);
+}
+.modal-card {
+  width: 100%; max-width: 520px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 22px 22px 18px;
+  background: #fff; border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(15, 35, 27, .28);
+  animation: modalIn .18s ease;
+}
+@keyframes modalIn { from { opacity: 0; transform: translateY(6px); } }
+.modal-card h3 { margin: 0; font: 750 1.1rem var(--fuente-titulo); color: var(--text); }
+.modal-lote { margin: 4px 0 14px; color: var(--muted); font-size: .9rem; }
+.modal-lote strong { color: var(--text); }
+.modal-card label {
+  display: block; margin-bottom: 6px;
+  font: 700 .8rem var(--fuente-titulo); letter-spacing: .6px;
+  text-transform: uppercase; color: var(--muted);
+}
+.modal-card textarea {
+  width: 100%; min-height: 96px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: #fbfcfa; color: var(--text);
+  font: 400 .95rem 'DM Sans', sans-serif; resize: vertical;
+}
+.modal-card textarea:focus {
+  outline: none; border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(36, 101, 80, .15);
+}
+.modal-error { margin: 8px 0 0; color: #b91c1c; font-size: .85rem; font-weight: 600; }
+.modal-acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.modal-acciones .btn-primary, .modal-acciones .btn-secundario { padding: 10px 18px; border-radius: 10px; }
+.btn-secundario { background: #eef1ee; color: var(--text); border: 1px solid var(--border); }
+.btn-secundario:hover { background: #e3e9e3; }
+
+/* ==========================================================================
+   FASE 7 — RESUMEN DEL ANÁLISIS DENTRO DEL MODAL DE REPORTE
+   Estado, datos con badge, alertas, operador y fecha (fondo gris suave).
+   ========================================================================== */
+.modal-resumen {
+  background: #f4f6f3; border: 1px solid var(--border); border-radius: 12px;
+  padding: 14px 16px; margin: 0 0 16px;
+}
+.modal-resumen h4 {
+  margin: 0 0 8px; font: 750 .8rem var(--fuente-titulo);
+  letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+}
+.modal-resumen-fila {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 6px 0; border-bottom: 1px dashed #e0e6dd; font-size: .9rem;
+}
+.modal-resumen-fila:last-of-type { border-bottom: 0; }
+.modal-resumen-fila > span { color: var(--muted); }
+.modal-resumen-fila strong { color: var(--text); font-weight: 700; text-align: right; }
+.modal-resumen-bloque { margin-top: 12px; }
+.modal-resumen-label {
+  display: block; font: 700 .8rem var(--fuente-titulo);
+  letter-spacing: .6px; text-transform: uppercase; color: var(--muted);
+}
+.modal-metricas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.modal-metrica {
+  background: #fff; border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 3px;
+}
+.modal-metrica-label {
+  font: 700 .68rem var(--fuente-titulo); letter-spacing: .8px;
+  text-transform: uppercase; color: var(--muted);
+}
+.modal-metrica strong { font-size: 1rem; color: var(--text); }
+.modal-metrica .badge { align-self: flex-start; font-size: 10px; padding: 2px 8px; }
+.modal-alerta-lista { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.modal-alerta-lista li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.modal-alerta-detalle { font-size: .85rem; color: var(--muted); }
+.modal-sin-alertas { margin: 6px 0 0; color: var(--muted); font-size: .9rem; }
+/* con scroll interno, los botones quedan siempre a la vista */
+.modal-card .modal-acciones { position: sticky; bottom: -18px; background: #fff; padding: 12px 0 2px; }
+@media (max-width: 420px) { .modal-metricas { grid-template-columns: 1fr; } }
