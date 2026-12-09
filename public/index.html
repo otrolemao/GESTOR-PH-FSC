@@ -36,7 +36,6 @@
         <li><a id="navMuestras" href="#topGrid"><span aria-hidden="true">≡</span> Muestras de calidad</a></li>
         <li><a id="navRegistros" class="hidden" href="#cardRegistros"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8 11h8"/><path d="M8 16h6"/></svg></span>Mis registros</a></li>
         <li><a id="navGrafico" href="#cardGrafico"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>Tendencias de calidad</a></li>
-        <li><a id="navAlertas" href="#cardAlertas"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>Centro de alertas</a></li>
         <li><a id="navPrecios" href="#cardPrecios"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>Valorización</a></li>
       </ul>
     </nav>
@@ -173,12 +172,6 @@
       <div class="kpi"><div class="kpi-label">Volumen</div><div class="kpi-value" id="kpiVol">0 L</div><div class="kpi-sub" id="kpiLote">--</div></div>
       <div class="kpi highlight"><div class="kpi-label">Total Estimado</div><div class="kpi-value" id="kpiTotal">$0</div><div class="kpi-sub">Precio × Volumen</div></div>
     </div>
-  </div>
-
-  <!-- Alertas MongoDB -->
-  <div class="card" id="cardAlertas">
-    <h2 id="tituloAlertas">🔔 Centro de alertas de calidad</h2>
-    <div id="listaAlertas">Sin alertas críticas.</div>
   </div>
 
   <!-- Panel exclusivo del administrador -->
@@ -507,10 +500,10 @@
         sectionOverview: !esOperador, sensorStatus: !esOperador,
         navInicio: !esOperador, navRegistros: esOperador,
         navGrafico: rolActual === 'admin' || rolActual === 'supervisor',
-        navPrecios: rolActual === 'admin', navAlertas: false, // Centro de Alertas oculto: reemplazado por las bandejas
+        navPrecios: rolActual === 'admin',
         cardFormulario: esOperador,
         cardGrafico: rolActual === 'admin' || rolActual === 'supervisor',
-        cardPrecios: rolActual === 'admin', cardAlertas: false,
+        cardPrecios: rolActual === 'admin',
         cardAdmin: rolActual === 'admin', btnEliminar: rolActual === 'admin', cardBandejaSupervisor: rolActual === 'supervisor', cardBandejaEscalamientos: rolActual === 'admin',
         thCheck: rolActual === 'admin', thAccion: esOperador || rolActual === 'supervisor',
         headingAction: esOperador
@@ -605,10 +598,8 @@
           document.getElementById('summaryQualityNote').textContent = `${optimas} de ${muestras.length} muestras en estado óptimo`;
           document.getElementById('summaryTotal').textContent = formatoCLP(muestras.reduce((s, m) => s + m.total_estimado, 0));
           renderGrafico(muestras); renderPrecios(muestras[0]);
-          const alertas = await request(rolActual === 'supervisor' ? '/api/alertas/supervisor' : '/api/alertas/admin');
-          alertasActuales = alertas; renderAlertas(alertas);
-          const tituloAlertas = document.getElementById('tituloAlertas');
-          tituloAlertas.textContent = rolActual === 'supervisor' ? `🔔 Notificaciones (${alertas.length} nuevas)` : `🔔 Alertas del supervisor (${alertas.length} nuevas)`;
+          const alertas = rolActual === 'admin' ? await request('/api/alertas/admin') : [];
+          alertasActuales = alertas;
           if (rolActual === 'admin') { renderBandejaEscalamientos(alertas, muestras); await cargarPanelAdmin(muestras, alertas); }
         }
         feedback('Actualizado a las ' + new Date().toLocaleTimeString('es-CL'));
@@ -712,7 +703,7 @@
       if (!alertas.length) return '<span class="badge badge-ok">Sin alertas</span>';
       const visibles = alertas.slice(0, 3);
       const badges = visibles.map((a) => {
-        const clase = a.severidad === 'critica' || a.severidad === 'alta' ? 'badge-crit' : a.severidad === 'media' ? 'badge-warn' : 'badge-ok';
+        const clase = badgeSeveridad(a.severidad);
         return `<span class="badge ${clase}" title="${escapeHtml(a.detalle || a.mensaje || '')}" style="display:inline-block; margin:1px 3px 1px 0;">${escapeHtml(String(a.parametro || 'pH').toUpperCase())}</span>`;
       }).join('');
       return `<div style="min-width:140px;">${badges}${alertas.length > 3 ? `<span style="color:var(--muted);">+${alertas.length - 3}</span>` : ''}</div>`;
@@ -787,7 +778,7 @@
         const alertas = m.alertas || [];
         const estadoNodo = metricas.some(x => x.estado === 'crit') ? 'crit' : (metricas.some(x => x.estado === 'warn') || alertas.length > 0) ? 'warn' : 'ok';
         
-        const claseEstado = m.calidad === 'ÓPTIMO' ? 'badge-ok' : m.calidad === 'ATENCIÓN' ? 'badge-warn' : 'badge-crit';
+        const claseEstado = badgeCalidad(m.calidad);
         const textoEstado = m.calidad;
         
         const fechaObj = new Date(m.fecha);
@@ -922,52 +913,6 @@
       document.getElementById('kpiTotal').textContent = formatoCLP(ultima.total_estimado);
     }
 
-    function renderAlertas(alertas) {
-      const cont = document.getElementById('listaAlertas');
-      if (!alertas.length) { cont.innerHTML = '<p class="alertas-vacio">Sin alertas pendientes.</p>'; return; }
-
-      cont.innerHTML = alertas.map(a => {
-        const severidad = ['critica', 'alta', 'media', 'info'].includes(a.severidad) ? a.severidad : 'media';
-        const hora = new Date(a.fecha).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
-        const esAdmin = a.destinatario === 'ADMIN';
-        const quien = a.registrado_por === 'sensor_esp8266_mock'
-          ? 'Sensor'
-          : (a.registrado_por_nombre || `${NOMBRES_ROL[a.registrado_por] || a.registrado_por || 'Operador'} (${ETIQUETAS_ROL[a.registrado_por] || 'Op'})`);
-
-        const titulo = a.mensaje;
-        const detalleBase = String(a.detalle || a.mensaje).replace(/\.+\s*$/, '');
-        const detalle = `${detalleBase}. Registrado por ${quien}.`;
-
-        const datos = [];
-        if (a.lote) datos.push(`<span class="alert-item__dato">Lote <strong>${escapeHtml(a.lote)}</strong></span>`);
-        if (!esAdmin) datos.push(`<span class="alert-item__dato">Parámetro <strong>${escapeHtml(PARAMETRO_POR_TIPO[a.tipo] || 'pH')}</strong></span>`);
-        if (!esAdmin && a.valor_observado != null) {
-          datos.push(`<span class="alert-item__dato">Valor <strong>${Number(a.valor_observado).toFixed(2)}${escapeHtml(a.unidad || '')}</strong></span>`);
-        }
-        if (!esAdmin && a.umbral != null) {
-          datos.push(`<span class="alert-item__dato">Umbral <strong>${Number(a.umbral).toFixed(2)}${escapeHtml(a.unidad || '')}</strong></span>`);
-        }
-
-        let botones = '';
-        if (rolActual === 'supervisor') {
-          botones = `<button class="btn-ver-grafico">Ver gráfico</button><button class="btn-primary btn-enviar-alerta" data-id="${a._id}">Enviar al Administrador</button>`;
-        } else if (rolActual === 'admin') {
-          botones = `<button class="btn-danger btn-resolver" data-id="${a._id}" data-accion="RECHAZAR_LOTE">Rechazar lote</button><button class="btn-primary btn-resolver" data-id="${a._id}" data-accion="LLAMAR_LABORATORIO">Llamar a lab.</button><button class="btn-resolver" data-id="${a._id}" data-accion="IGNORAR">Ignorar</button>`;
-        }
-
-        return `
-          <article class="alert-item alert-item--${severidad}">
-            <div class="alert-item__cab">
-              <span class="alert-item__titulo">${escapeHtml(titulo)}</span>
-              <span class="alert-item__sev">${TEXTO_SEVERIDAD[severidad]} · ${hora}</span>
-            </div>
-            <p class="alert-item__detalle">${escapeHtml(detalle)}</p>
-            ${datos.length ? `<div class="alert-item__datos">${datos.join('')}</div>` : ''}
-            ${botones ? `<div class="alert-item__acciones">${botones}</div>` : ''}
-          </article>`;
-      }).join('');
-    }
-
     // ==========================================
     // EVENT LISTENERS GENERALES
     // ==========================================
@@ -979,14 +924,14 @@
 
     // BOTÓN DE ANÁLISIS DEL OPERADOR
     document.getElementById('btnAnalizar').addEventListener('click', async () => {
-      if (analizando) return; 
-      
+      if (analizando) return;
+
       const seleccionados = [...document.querySelectorAll('.check-estanque:checked')].map(c => c.value);
       if (seleccionados.length === 0) { feedback('Selecciona al menos un estanque para analizar.'); return; }
 
       analizando = true;
       modoReiniciado = false;
-      
+
       document.getElementById('btnAnalizar').style.display = 'none';
       document.getElementById('btnDetener').style.display = 'block';
       document.getElementById('btnApagar').style.display = 'none';
@@ -1016,7 +961,7 @@
       } catch (err) {
         console.error(err);
         feedback('Error al analizar: ' + err.message);
-      } finally { 
+      } finally {
         analizando = false;
         document.getElementById('loaderAnalisis').style.display = 'none';
         document.getElementById('btnDetener').style.display = 'none';
@@ -1049,8 +994,16 @@
       }
     });
 
-    // BOTÓN GENERAR REPORTE (dentro de cada tarjeta INFO del Operador)
-    // HTML compartido de métricas y alertas (modal del Operador y modales del Supervisor)
+    // Mapeos únicos severidad/calidad -> clase de badge (antes repetidos en cada render)
+    function badgeSeveridad(severidad) {
+      const sev = ['critica', 'alta', 'media', 'info'].includes(severidad) ? severidad : 'media';
+      return sev === 'critica' || sev === 'alta' ? 'badge-crit' : sev === 'media' ? 'badge-warn' : 'badge-ok';
+    }
+
+    function badgeCalidad(calidad) {
+      return calidad === 'ÓPTIMO' ? 'badge-ok' : calidad === 'ATENCIÓN' ? 'badge-warn' : 'badge-crit';
+    }
+
     function htmlMetricas(entrada) {
       const defs = [
         { tipo: 'pH', etiqueta: 'pH', valor: entrada.valor_ph, unidad: '', dec: 2 },
@@ -1073,7 +1026,7 @@
       if (!lista.length) return '<p class="modal-sin-alertas">Sin alertas</p>';
       return `<ul class="modal-alerta-lista">${lista.map((a) => {
         const sev = ['critica', 'alta', 'media', 'info'].includes(a.severidad) ? a.severidad : 'media';
-        const clase = sev === 'critica' || sev === 'alta' ? 'badge-crit' : sev === 'media' ? 'badge-warn' : 'badge-ok';
+        const clase = badgeSeveridad(sev);
         const parametro = PARAMETRO_POR_TIPO[a.tipo] || a.parametro || 'pH';
         const parametroTxt = parametro === 'pH' ? 'pH' : String(parametro).toUpperCase();
         return `<li><span class="badge ${clase}">${TEXTO_SEVERIDAD[sev]} · ${escapeHtml(parametroTxt)}</span><span class="modal-alerta-detalle" title="${escapeHtml(a.detalle || '')}">${escapeHtml(a.mensaje || '')}</span></li>`;
@@ -1085,7 +1038,7 @@
       if (!lista.length) return '';
       const visibles = lista.slice(0, maximo).map((a) => {
         const sev = ['critica', 'alta', 'media', 'info'].includes(a.severidad) ? a.severidad : 'media';
-        const clase = sev === 'critica' || sev === 'alta' ? 'badge-crit' : sev === 'media' ? 'badge-warn' : 'badge-ok';
+        const clase = badgeSeveridad(sev);
         const parametro = PARAMETRO_POR_TIPO[a.tipo] || a.parametro || 'pH';
         const parametroTxt = parametro === 'pH' ? 'pH' : String(parametro).toUpperCase();
         return `<span class="badge ${clase}" title="${escapeHtml(a.detalle || a.mensaje || '')}">${TEXTO_SEVERIDAD[sev]} · ${escapeHtml(parametroTxt)}</span>`;
@@ -1094,8 +1047,7 @@
     }
 
     function rellenarResumenReporte(entrada) {
-      const claseCalidad = entrada.calidad === 'ÓPTIMO' ? 'badge-ok'
-        : entrada.calidad === 'ATENCIÓN' ? 'badge-warn' : 'badge-crit';
+      const claseCalidad = badgeCalidad(entrada.calidad);
       const badgeEstado = document.getElementById('modalResumenEstado');
       badgeEstado.className = 'badge ' + claseCalidad;
       badgeEstado.textContent = entrada.calidad;
@@ -1250,7 +1202,7 @@
       const flujoEl = document.getElementById('modalDetalleEstadoFlujo');
       flujoEl.className = 'badge ' + flujoClase; flujoEl.textContent = flujoTxt;
       const calEl = document.getElementById('modalDetalleCalidad');
-      calEl.className = 'badge ' + (m.calidad === 'ÓPTIMO' ? 'badge-ok' : m.calidad === 'ATENCIÓN' ? 'badge-warn' : 'badge-crit');
+      calEl.className = 'badge ' + badgeCalidad(m.calidad);
       calEl.textContent = m.calidad;
       document.getElementById('modalDetalleRegistradoPor').textContent =
         m.registrado_por_nombre || (NOMBRES_ROL[m.registrado_por] ? `${NOMBRES_ROL[m.registrado_por]} (${ETIQUETAS_ROL[m.registrado_por] || ''})` : (m.registrado_por || '—'));
@@ -1416,7 +1368,7 @@
       decisionPendiente = { alerta, muestra, boton };
       document.getElementById('modalDecisionLote').textContent = muestra.lote;
       const calEl = document.getElementById('modalDecisionCalidad');
-      calEl.className = 'badge ' + (muestra.calidad === 'ÓPTIMO' ? 'badge-ok' : muestra.calidad === 'ATENCIÓN' ? 'badge-warn' : 'badge-crit');
+      calEl.className = 'badge ' + badgeCalidad(muestra.calidad);
       calEl.textContent = muestra.calidad;
       const prioridad = prioridadDesdeMensaje(alerta.mensaje);
       const priEl = document.getElementById('modalDecisionPrioridad');
@@ -1522,23 +1474,6 @@
       try { await request('/api/muestras', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }); document.getElementById('checkAll').checked = false; cargarDatos(); } catch (err) { feedback(err.message); }
     });
 
-    document.getElementById('listaAlertas').addEventListener('click', async (e) => {
-      const verGrafico = e.target.closest('.btn-ver-grafico'); if (verGrafico) { document.getElementById('cardGrafico').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-      const enviarAlerta = e.target.closest('.btn-enviar-alerta');
-      const resolver = e.target.closest('.btn-resolver');
-      if (!enviarAlerta && !resolver) return;
-      try {
-        if (enviarAlerta) { await request(`/api/alertas/${enviarAlerta.dataset.id}/enviar`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rol: 'supervisor', nombre: 'María' }) }); feedback('Alerta enviada.'); }
-        else {
-          const alertaRes = (alertasActuales || []).find((a) => String(a._id) === String(resolver.dataset.id));
-          if (!alertaRes?.muestra_id) throw new Error('No se encontró la muestra asociada a esta alerta.');
-          const mapaAccion = { IGNORAR: 'aprobar', RECHAZAR_LOTE: 'rechazar', LLAMAR_LABORATORIO: 'laboratorio' };
-          await request(`/api/muestras/${alertaRes.muestra_id}/decision-admin`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: mapaAccion[resolver.dataset.accion], nombre: 'Don Pedro (Admin)' }) });
-          feedback('Alerta resuelta.');
-        }
-        cargarDatos();
-      } catch (err) { feedback(err.message); }
-    });
 
     document.getElementById('formNuevoEstanque').addEventListener('submit', async (e) => {
       e.preventDefault(); const button = e.target.querySelector('button'); button.disabled = true;

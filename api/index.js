@@ -428,35 +428,6 @@ app.get('/api/muestras', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-app.post('/api/muestras', async (req, res, next) => {
-  try {
-    const { lote = 'ESTANQUE-A', valor_ph, ph, temperatura, conductividad, grasa, volumen_litros, registrado_por = 'admin' } = req.body;
-    const loteDoc = await Lote.findOne({ codigo: lote, activo: true });
-    if (!loteDoc) return res.status(400).json({ error: 'Lote no válido.' });
-
-    const phNum = Number(ph === undefined ? valor_ph : ph);
-    const tempNum = Number(temperatura);
-    const volNum = Number(volumen_litros ?? VOLUMENES_POR_LOTE[lote] ?? loteDoc.capacidad_litros ?? 1000);
-    const condNum = conductividad === undefined || conductividad === '' ? generarValor('conductividad') : Number(conductividad);
-    const grasaNum = grasa === undefined || grasa === '' ? generarValor('grasa') : Number(grasa);
-
-    if (!Number.isFinite(phNum) || phNum < 0 || phNum > 14) return res.status(400).json({ error: 'pH inválido.' });
-    if (!Number.isFinite(tempNum)) return res.status(400).json({ error: 'Temperatura inválida.' });
-
-    const evaluacion = evaluarCalidad(phNum, tempNum, condNum, grasaNum);
-    const ahora = new Date();
-    
-    const muestra = await Muestra.create({
-      lote: loteDoc.codigo, ph: +phNum.toFixed(2), temperatura: +tempNum.toFixed(1), conductividad: +condNum.toFixed(2), grasa: +grasaNum.toFixed(2),
-      calidad: evaluacion.estado, 
-      estado: 'aprobada', 
-      precio_litro: evaluacion.precio_litro, total_estimado: Math.round(evaluacion.precio_litro * volNum), volumen_litros: volNum,
-      estado_lote: 'APROBADO', origen: 'manual', registrado_por, fecha: ahora
-    });
-    const alertasCreadas = await crearAlertasParaMuestra(muestra, evaluacion);
-    res.status(201).json({ ...muestra.toObject(), alertas: alertasCreadas });
-  } catch (err) { next(err); }
-});
 
 app.delete('/api/muestras', async (req, res, next) => {
   try {
@@ -708,44 +679,12 @@ app.get('/api/registros', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-app.get('/api/alertas/supervisor', async (req, res, next) => {
-  try { res.json(await Alerta.find({ destinatario: 'SUPERVISOR', enviada_al_admin: false }).sort({ fecha: -1 }).limit(50)); } catch (err) { next(err); }
-});
 
 app.get('/api/alertas/admin', async (req, res, next) => {
   try { res.json(await Alerta.find({ destinatario: 'ADMIN', enviada_al_admin: true, resuelta: false }).sort({ fecha: -1 }).limit(50)); } catch (err) { next(err); }
 });
 
-app.patch('/api/alertas/:id/enviar', async (req, res, next) => {
-  try {
-    if (!exigirRol(req, res, 'supervisor')) return;
-    const alerta = await Alerta.findById(req.params.id);
-    if (!alerta) return res.status(404).json({ error: 'Alerta no encontrada.' });
-    const nombreSupervisor = String(req.body.nombre || 'María');
-    await Alerta.updateMany({ muestra_id: alerta.muestra_id }, { $set: { enviada_al_admin: true, enviada_por: nombreSupervisor } });
-    let notificacion = await Alerta.findOne({ muestra_id: alerta.muestra_id, destinatario: 'ADMIN' });
-    if (!notificacion) {
-      notificacion = await Alerta.create({ muestra_id: alerta.muestra_id, lote: alerta.lote, tipo: 'notificacion_admin', mensaje: `Alerta enviada por el supervisor: ${alerta.mensaje}`, detalle: alerta.detalle, severidad: alerta.severidad, destinatario: 'ADMIN', enviada_al_admin: true, enviada_por: nombreSupervisor, resuelta: false, registrado_por: alerta.registrado_por, registrado_por_nombre: alerta.registrado_por_nombre, valor_ph: alerta.valor_ph, temperatura: alerta.temperatura });
-    } else { notificacion.enviada_al_admin = true; notificacion.enviada_por = nombreSupervisor; await notificacion.save(); }
-    res.json(await Alerta.findById(alerta._id));
-  } catch (err) { next(err); }
-});
 
-app.patch('/api/alertas/:id/resolver', async (req, res, next) => {
-  try {
-    if (!exigirRol(req, res, 'admin')) return;
-    const { accion } = req.body;
-    if (!ACCIONES_ALERTA.includes(accion)) return res.status(400).json({ error: 'Acción inválida.' });
-    const alerta = await Alerta.findById(req.params.id);
-    if (!alerta) return res.status(404).json({ error: 'Alerta no encontrada.' });
-    alerta.resuelta = true; alerta.accion = accion; await alerta.save();
-    if (accion === 'RECHAZAR_LOTE' && alerta.lote) {
-      await Lote.updateMany({ codigo: alerta.lote }, { $set: { estado: 'RECHAZADO' } });
-      await Muestra.updateMany({ lote: alerta.lote }, { $set: { estado_lote: 'RECHAZADO' } });
-    }
-    res.json(alerta);
-  } catch (err) { next(err); }
-});
 
 app.get('/api/config', async (req, res, next) => {
   try {

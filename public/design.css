@@ -171,17 +171,6 @@
     }
     tbody tr:hover { background: #f8fafc; }
 
-    .badge {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-    .badge-ok { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-    .badge-warn { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
-    .badge-crit { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
-
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -348,10 +337,6 @@ th, td { padding: 9px 13px; border-color: #edf0e9; }
 td { color: #4f6055; height: 58px; }
 td strong { color: #254536; font-family: Manrope, sans-serif; }
 tbody tr:hover { background: #f8faf5; }
-.badge { font-weight: 500; font-size: 12px; border: 0; padding: 6px 10px; }
-.badge-ok { background: #ecf4e6; color: #3b622d; }
-.badge-warn { background: #fbf1d9; color: #86591d; }
-.badge-crit { background: #fbe9e4; color: #a33e30; }
 #cardGrafico { padding-top: 25px; }
 #cardGrafico h2 { margin-bottom: 25px; }
 .kpi { padding: 21px; background: #f8faf5; border-color: #e5eadd; }
@@ -391,19 +376,6 @@ footer span { font: 12px 'DM Sans', sans-serif; color: var(--muted); }
 .tank-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .umbrales-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 18px; align-items: stretch; }
 .umbrales-vacio { grid-column: 1 / -1; color: var(--muted); font-size: 13px; padding: 18px 0; }
-
-.umbral-node {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 8px 8px 9px;
-  border-radius: 14px;
-  border: 1px solid #e4eae1;
-  background: linear-gradient(180deg, #fbfcfa 0%, #f1f5ef 100%);
-  transition: border-color .15s, box-shadow .15s;
-}
-.umbral-node[data-estado="warn"] { border-color: #eee0c4; background: linear-gradient(180deg, #fdfbf5 0%, #f8f3e7 100%); }
-.umbral-node[data-estado="crit"] { border-color: #eed7d1; background: linear-gradient(180deg, #fdf7f5 0%, #f8ece8 100%); box-shadow: 0 0 0 3px #fbeae6; }
 
 /* Estanque de acero inoxidable */
 .tank-wrap { position: relative; width: 100%; max-width: 300px; margin: 0 auto; padding: 4px 0 0; }
@@ -450,19 +422,6 @@ footer span { font: 12px 'DM Sans', sans-serif; color: var(--muted); }
   box-shadow: 0 0 0 4px #c0503f24, 0 2px 5px #7a2a202e;
 }
 
-/* Monitor digital del estanque */
-.tank-monitor {
-  position: relative;
-  z-index: 2;
-  width: calc(100% - 4px);
-  max-width: 300px;
-  margin: -2px auto 0;
-  padding: 9px 11px;
-  border-radius: 9px;
-  background: linear-gradient(155deg, #263a31 0%, #14211b 58%, #0f1915 100%);
-  border: 1px solid #3d5448;
-  box-shadow: 0 8px 16px #173e3226, inset 0 1px #ffffff1f;
-}
 .monitor-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid #ffffff17; }
 .monitor-lote { font: 750 11px Manrope, sans-serif; letter-spacing: .7px; color: #eaf3ec; text-transform: uppercase; overflow-wrap: anywhere; }
 .monitor-meta { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; color: #9db3a5; white-space: nowrap; }
@@ -470,7 +429,6 @@ footer span { font: 12px 'DM Sans', sans-serif; color: var(--muted); }
 .umbral-node[data-estado="warn"] .monitor-led { background: #e5a83c; box-shadow: 0 0 6px #e5a83c; }
 .umbral-node[data-estado="crit"] .monitor-led { background: #f0604d; box-shadow: 0 0 7px #f0604d; }
 .monitor-rows { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
-.monitor-rows li { display: flex; align-items: baseline; gap: 5px; font-size: 10.5px; color: #a9bdb0; padding: 2px 0; }
 .monitor-rows .m-label { width: 26px; flex-shrink: 0; color: #8fa79a; font-weight: 650; }
 .monitor-rows .m-valor { font: 750 12.5px Manrope, sans-serif; color: #eef6ef; }
 .monitor-rows .m-unidad { font-size: 9px; color: #8fa79a; }
@@ -781,17 +739,23 @@ header.encabezado {
 
 /* --- Nodo contenedor --- */
 .umbral-node {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: #fff;
   box-shadow: var(--sombra-sm);
+  transition: border-color .15s, box-shadow .15s;
 }
 .umbral-node[data-estado="warn"] { border-color: #eadfc8; background: #fff; box-shadow: var(--sombra-sm); }
 .umbral-node[data-estado="crit"] { border-color: #ecd6cf; background: #fff; box-shadow: 0 0 0 3px #f8ece8; }
 
 /* --- Panel de parámetros (antes monitor oscuro) --- */
 .tank-monitor {
+  position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 300px;
   margin: 2px auto 0;
@@ -813,6 +777,7 @@ header.encabezado {
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 2px 6px;
+  font-size: 10.5px;
   padding: 8px 10px;
   border: 1px solid #e7ebe4;
   border-radius: 10px;
