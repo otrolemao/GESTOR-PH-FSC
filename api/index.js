@@ -26,12 +26,11 @@ const TIPOS_SENSOR = ['pH', 'temperatura', 'conductividad', 'grasa'];
 const UNIDADES = { pH: '', temperatura: '°C', conductividad: 'mS/cm', grasa: '%' };
 const VOLUMENES_POR_LOTE = { 'ESTANQUE-A': 1000, 'ESTANQUE-B': 750, 'ESTANQUE-C': 500, 'ESTANQUE-D': 1500 };
 const UMBRALES = { phCritico: 6.5, phMastitis: 6.9, temperatura: 6, conductividad: 5.5, grasa: 3.2 };
-const ESTADOS_LOTE = ['APROBADO', 'RECHAZADO', 'EN_REVISION'];
+const ESTADOS_LOTE = ['APROBADO', 'RECHAZADO'];
 // Flujo de estados de una muestra (lo dispara el Supervisor desde la tabla).
 const TRANSICIONES_MUESTRA = {
   enviada: ['en_revision'],
-  en_revision: ['aprobada', 'rechazada', 'escalada'],
-  requiere_remuestreo: ['enviada']
+  en_revision: ['aprobada', 'rechazada', 'escalada']
 };
 const ACCIONES_ALERTA = ['RECHAZAR_LOTE', 'LLAMAR_LABORATORIO', 'IGNORAR'];
 const USUARIOS_DEMO = [
@@ -67,15 +66,13 @@ const muestraSchema = new mongoose.Schema({
   
   estado: { 
     type: String, 
-    enum: ['borrador', 'enviada', 'en_revision', 'aprobada', 'rechazada', 'requiere_remuestreo', 'escalada'], 
+    enum: ['borrador', 'enviada', 'en_revision', 'aprobada', 'rechazada', 'escalada'], 
     default: 'borrador' 
   },
   historialEstados: [{
     desde: String, hacia: String, usuario: String, rol: String, timestamp: { type: Date, default: Date.now }, motivo: String
   }],
-  versionDe: { type: mongoose.Schema.Types.ObjectId, ref: 'Muestra', default: null },
-  calidad: { type: String, required: true }, 
-  incidencia: { type: String, trim: true },
+  calidad: { type: String, required: true },
   estado_lote: { type: String, enum: ['APROBADO', 'RECHAZADO'], default: 'APROBADO' },
   precio_litro: { type: Number, required: true },
   total_estimado: { type: Number, required: true },
@@ -359,7 +356,7 @@ function normalizarRol(rol) {
 }
 
 // Identidad canónica del Operador: es lo que se guarda en registrado_por y lo que
-// usan los filtros de /api/muestras, /api/registros y el guard de /api/lotes/:id/separar.
+// usan los filtros de /api/muestras y /api/registros.
 const IDENTIDAD_OPERADOR = 'operador';
 const NOMBRE_OPERADOR_POR_DEFECTO = 'Juan (Operador)';
 
@@ -433,7 +430,7 @@ app.get('/api/muestras', async (req, res, next) => {
 
 app.post('/api/muestras', async (req, res, next) => {
   try {
-    const { lote = 'ESTANQUE-A', valor_ph, ph, temperatura, conductividad, grasa, volumen_litros, registrado_por = 'admin', incidencia = '' } = req.body;
+    const { lote = 'ESTANQUE-A', valor_ph, ph, temperatura, conductividad, grasa, volumen_litros, registrado_por = 'admin' } = req.body;
     const loteDoc = await Lote.findOne({ codigo: lote, activo: true });
     if (!loteDoc) return res.status(400).json({ error: 'Lote no válido.' });
 
@@ -454,7 +451,7 @@ app.post('/api/muestras', async (req, res, next) => {
       calidad: evaluacion.estado, 
       estado: 'aprobada', 
       precio_litro: evaluacion.precio_litro, total_estimado: Math.round(evaluacion.precio_litro * volNum), volumen_litros: volNum,
-      incidencia: String(incidencia || '').trim(), estado_lote: 'APROBADO', origen: 'manual', registrado_por, fecha: ahora
+      estado_lote: 'APROBADO', origen: 'manual', registrado_por, fecha: ahora
     });
     const alertasCreadas = await crearAlertasParaMuestra(muestra, evaluacion);
     res.status(201).json({ ...muestra.toObject(), alertas: alertasCreadas });
@@ -711,13 +708,6 @@ app.get('/api/registros', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-app.post('/api/simular', async (req, res, next) => {
-  try {
-    const resultado = await registrarLecturas(TIPOS_SENSOR);
-    res.status(201).json({ lecturas: resultado.lecturas.length, muestras: resultado.muestras, alertas: resultado.alertas });
-  } catch (err) { next(err); }
-});
-
 app.get('/api/alertas/supervisor', async (req, res, next) => {
   try { res.json(await Alerta.find({ destinatario: 'SUPERVISOR', enviada_al_admin: false }).sort({ fecha: -1 }).limit(50)); } catch (err) { next(err); }
 });
@@ -754,29 +744,6 @@ app.patch('/api/alertas/:id/resolver', async (req, res, next) => {
       await Muestra.updateMany({ lote: alerta.lote }, { $set: { estado_lote: 'RECHAZADO' } });
     }
     res.json(alerta);
-  } catch (err) { next(err); }
-});
-
-app.patch('/api/lotes/:id/separar', async (req, res, next) => {
-  try {
-    if (!exigirRol(req, res, 'operador')) return;
-    const filtro = mongoose.Types.ObjectId.isValid(req.params.id) ? { _id: req.params.id } : { codigo: req.params.id };
-    const lote = await Lote.findOne(filtro);
-    if (!lote) return res.status(404).json({ error: 'Lote no encontrado.' });
-    if (!(await Muestra.exists({ lote: lote.codigo, ...filtroOperador() }))) return res.status(403).json({ error: 'No registraste muestras en este lote.' });
-    
-    lote.estado = 'RECHAZADO'; await lote.save();
-    await Muestra.updateMany({ lote: lote.codigo }, { $set: { estado_lote: 'RECHAZADO' } });
-    
-    const alertaGrave = await Alerta.findOne({ lote: lote.codigo, tipo: { $ne: 'notificacion_admin' }, severidad: { $in: ['critica', 'alta'] }, ...filtroOperador() }).sort({ fecha: -1 }) || await Alerta.findOne({ lote: lote.codigo, tipo: { $ne: 'notificacion_admin' }, severidad: { $in: ['critica', 'alta'] } }).sort({ fecha: -1 });
-    const muestraCritica = alertaGrave ? await Muestra.findById(alertaGrave.muestra_id) : null;
-    if (muestraCritica) {
-      const motivo = alertaGrave.parametro === 'pH' ? `pH crítico (${Number(muestraCritica.ph).toFixed(2)})` : `${alertaGrave.mensaje} (${alertaGrave.detalle})`;
-      await Alerta.updateOne({ muestra_id: muestraCritica._id, tipo: 'notificacion_admin', destinatario: 'ADMIN' }, {
-        $setOnInsert: { muestra_id: muestraCritica._id, lote: lote.codigo, tipo: 'notificacion_admin', mensaje: `Lote ${lote.codigo} rechazado por ${motivo}.`, detalle: alertaGrave.detalle ? `${alertaGrave.detalle} en ${lote.codigo}.` : `Temperatura: ${Number(muestraCritica.temperatura).toFixed(1)} °C.`, severidad: 'critica', destinatario: 'ADMIN', enviada_al_admin: false, resuelta: false, registrado_por: muestraCritica.registrado_por, registrado_por_nombre: muestraCritica.registrado_por_nombre, valor_ph: muestraCritica.ph, temperatura: muestraCritica.temperatura, fecha: new Date() }
-      }, { upsert: true });
-    }
-    res.json(lote);
   } catch (err) { next(err); }
 });
 

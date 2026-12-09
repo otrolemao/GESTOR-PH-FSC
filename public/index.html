@@ -32,7 +32,6 @@
     <div class="nav-caption">ESPACIO DE TRABAJO</div>
     <nav aria-label="Secciones del panel">
       <ul class="sidebar__nav">
-        <li><a id="navUmbrales" class="hidden" href="#seccionUmbrales"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><circle cx="12" cy="4" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="20" r="2"/></svg></span>Umbrales conectados</a></li>
         <li><a id="navInicio" class="nav-active" href="#inicio"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>Vista general</a></li>
         <li><a id="navMuestras" href="#topGrid"><span aria-hidden="true">≡</span> Muestras de calidad</a></li>
         <li><a id="navRegistros" class="hidden" href="#cardRegistros"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8 11h8"/><path d="M8 16h6"/></svg></span>Mis registros</a></li>
@@ -109,14 +108,6 @@
     <article class="summary-card accent-card"><div class="summary-label">Valorización estimada <span class="stat-icon" aria-hidden="true">$</span></div><div class="summary-number" id="summaryTotal">—</div><p>Suma de muestras · no es inventario</p></article>
   </section>
   <div id="feedback" role="status" aria-live="polite"></div>
-  <div class="card hidden" id="confirmacionSeparar" style="border-color:#fca5a5; background:#fef2f2;">
-    <h2 style="color:#991b1b; border-color:#fecaca;">🚨 Alerta generada</h2>
-    <p id="mensajeConfirmacion" style="margin:8px 0 12px;"></p>
-    <div style="display:flex; gap:8px;">
-      <button class="btn-danger" id="btnSiSeparar">SÍ, SEPARAR</button>
-      <button id="btnNoSeparar">NO</button>
-    </div>
-  </div>
   
   <!-- Bandeja de entrada del Supervisor (solo rol supervisor) -->
   <section class="card hidden" id="cardBandejaSupervisor">
@@ -127,100 +118,14 @@
     <div class="bandeja-grid" id="listaBandejaSupervisor"></div>
   </section>
 
-  <div class="grid-top" id="topGrid">
-    <!-- Panel del Operador / Formulario Admin -->
-    <div class="card" id="cardFormulario" style="margin-bottom: 0; padding: 20px;">
-      <h2 id="tituloFormulario">📝 Panel del Operador</h2>
-      <p class="section-description" id="descFormulario">Monitorea los estanques conectados.</p>
-      
-      <!-- Panel Operador -->
-      <div id="panelOperador" style="display: none;">
-        
-        <div id="checkboxesEstanques" style="margin-bottom: 15px; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
-          <p style="font-size: 0.85rem; margin: 0 0 8px 0; font-weight: bold; color: #475569;">Selecciona los estanques a analizar:</p>
-          <div id="listaCheckboxes" style="display: flex; gap: 10px; flex-wrap: wrap;"></div>
-        </div>
-
-        <!-- Zona de Botones y Carga -->
-        <div id="zonaAnalisis" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px;">
-          <button id="btnAnalizar" class="btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;">
-            🔍 Comenzar Análisis
-          </button>
-          
-          <button id="btnDetener" class="btn-danger" style="display: none; width: 100%; padding: 12px; font-size: 1rem; background: #dc2626; border-color: #dc2626;">
-            🛑 Detener y Conservar Datos
-          </button>
-
-          <button id="btnApagar" class="btn-danger" style="display: none; width: 100%; padding: 12px; font-size: 1rem; background: #64748b; border-color: #64748b;">
-            🔌 Apagar Sensores
-          </button>
-        </div>
-
-        <!-- Spinner de carga -->
-        <div id="loaderAnalisis" style="display: none; text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1; margin-bottom: 15px;">
-          <div class="spinner"></div>
-          <p style="font-size: 0.9rem; color: #475569; margin: 0; font-weight: bold;">Analizando sensores...</p>
-        </div>
-      </div>
-
-      <!-- Formulario Admin -->
-      <form id="formMuestra" style="display: none;">
-        <div class="form-group">
-          <label for="inputLote">Lote / Estanque</label>
-          <select id="inputLote" required></select>
-        </div>
-        <div class="form-group">
-          <label for="inputPh">Valor de pH (0 - 14)</label>
-          <input type="number" step="0.01" min="0" max="14" id="inputPh" placeholder="Ej: 6.75" required />
-        </div>
-        <div class="form-group">
-          <label for="inputTemp">Temperatura (°C)</label>
-          <input type="number" step="0.1" id="inputTemp" placeholder="Ej: 4.2" required />
-        </div>
-        <div class="form-group">
-          <label for="inputVol">Volumen (Litros)</label>
-          <input type="number" min="1" id="inputVol" placeholder="Ej: 1000" required />
-        </div>
-        <div class="form-group">
-          <label for="inputIncidencia">Incidencia (opcional)</label>
-          <input type="text" id="inputIncidencia" placeholder="Ej: Falla en el enfriamiento" />
-        </div>
-        <button type="submit" class="btn-primary" style="width: 100%;">Guardar Muestra</button>
-      </form>
+  <!-- Bandeja de escalamientos del Administrador (vista de crisis) -->
+  <section class="card hidden" id="cardBandejaEscalamientos">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 id="tituloEscalamientos" style="margin:0; border:none; padding:0;">🚨 Bandeja de Escalamientos</h2>
+      <span class="badge badge-crit" id="contadorEscalamientos">0 por decidir</span>
     </div>
-
-    <!-- Historial -->
-    <div class="card" style="margin-bottom: 0;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h2 id="tituloHistorial" style="margin:0; border:none; padding:0;">📋 Historial de Calidad</h2>
-        <div style="display:flex; gap:8px;">
-          <button id="btnEliminar" class="btn-danger">Eliminar Seleccionados</button>
-          <button id="btnRefrescar">Actualizar</button>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table id="tablaHistorial">
-          <thead>
-            <tr>
-              <th id="thCheck"><input type="checkbox" id="checkAll" aria-label="Seleccionar todas las muestras" /></th>
-              <th>FECHA</th>
-              <th>LOTE</th>
-              <th>PH</th>
-              <th>TEMP (°C)</th>
-              <th>CE 25 °C (mS/cm)</th>
-              <th>GRASA (%)</th>
-              <th>LITROS</th>
-              <th>ORIGEN</th>
-              <th>ALERTAS</th>
-              <th>ESTADO</th>
-              <th id="thAccion" class="hidden">ACCIÓN</th>
-            </tr>
-          </thead>
-          <tbody id="tbodyHistorial"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+    <div class="bandeja-grid" id="listaEscalamientos"></div>
+  </section>
 
   <!-- Gráficos de Tendencia -->
   <div class="card" id="cardGrafico">
@@ -269,15 +174,6 @@
       <div class="kpi highlight"><div class="kpi-label">Total Estimado</div><div class="kpi-value" id="kpiTotal">$0</div><div class="kpi-sub">Precio × Volumen</div></div>
     </div>
   </div>
-
-  <!-- Bandeja de escalamientos del Administrador (vista de crisis) -->
-  <section class="card hidden" id="cardBandejaEscalamientos">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h2 id="tituloEscalamientos" style="margin:0; border:none; padding:0;">🚨 Bandeja de Escalamientos</h2>
-      <span class="badge badge-crit" id="contadorEscalamientos">0 por decidir</span>
-    </div>
-    <div class="bandeja-grid" id="listaEscalamientos"></div>
-  </section>
 
   <!-- Alertas MongoDB -->
   <div class="card" id="cardAlertas">
@@ -336,6 +232,77 @@
       </div>
     </div>
   </div>
+  <div class="grid-top" id="topGrid">
+    <!-- Panel del Operador / Formulario Admin -->
+    <div class="card" id="cardFormulario" style="margin-bottom: 0; padding: 20px;">
+      <h2 id="tituloFormulario">📝 Panel del Operador</h2>
+      <p class="section-description" id="descFormulario">Monitorea los estanques conectados.</p>
+      
+      <!-- Panel Operador -->
+      <div id="panelOperador" style="display: none;">
+        
+        <div id="checkboxesEstanques" style="margin-bottom: 15px; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0;">
+          <p style="font-size: 0.85rem; margin: 0 0 8px 0; font-weight: bold; color: #475569;">Selecciona los estanques a analizar:</p>
+          <div id="listaCheckboxes" style="display: flex; gap: 10px; flex-wrap: wrap;"></div>
+        </div>
+
+        <!-- Zona de Botones y Carga -->
+        <div id="zonaAnalisis" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px;">
+          <button id="btnAnalizar" class="btn-primary" style="width: 100%; padding: 12px; font-size: 1rem;">
+            🔍 Comenzar Análisis
+          </button>
+          
+          <button id="btnDetener" class="btn-danger" style="display: none; width: 100%; padding: 12px; font-size: 1rem; background: #dc2626; border-color: #dc2626;">
+            🛑 Detener y Conservar Datos
+          </button>
+
+          <button id="btnApagar" class="btn-danger" style="display: none; width: 100%; padding: 12px; font-size: 1rem; background: #64748b; border-color: #64748b;">
+            🔌 Apagar Sensores
+          </button>
+        </div>
+
+        <!-- Spinner de carga -->
+        <div id="loaderAnalisis" style="display: none; text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1; margin-bottom: 15px;">
+          <div class="spinner"></div>
+          <p style="font-size: 0.9rem; color: #475569; margin: 0; font-weight: bold;">Analizando sensores...</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Historial -->
+    <div class="card" style="margin-bottom: 0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 id="tituloHistorial" style="margin:0; border:none; padding:0;">📋 Historial de Calidad</h2>
+        <div style="display:flex; gap:8px;">
+          <button id="btnEliminar" class="btn-danger">Eliminar Seleccionados</button>
+          <button id="btnRefrescar">Actualizar</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="tablaHistorial">
+          <thead>
+            <tr>
+              <th id="thCheck"><input type="checkbox" id="checkAll" aria-label="Seleccionar todas las muestras" /></th>
+              <th>FECHA</th>
+              <th>LOTE</th>
+              <th>PH</th>
+              <th>TEMP (°C)</th>
+              <th>CE 25 °C (mS/cm)</th>
+              <th>GRASA (%)</th>
+              <th>LITROS</th>
+              <th>ORIGEN</th>
+              <th>ALERTAS</th>
+              <th>ESTADO</th>
+              <th id="thAccion" class="hidden">ACCIÓN</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyHistorial"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <footer>San Carlos <span>Calidad que se mide. Confianza que se construye.</span><span>Prototipo · datos de sensores simulados</span></footer>
   </main>
 
@@ -506,7 +473,6 @@
     const chartInstances = {};
     let rolActual = 'admin';
     let alertasActuales = [];
-    let muestraPendiente = null;
     let parametroRegistros = 'pH';
     let registrosActuales = [];
     let umbralesActuales = { phCritico: 6.5, phMastitis: 6.9, temperatura: 6, conductividad: 5.5, grasa: 3.2 };
@@ -541,13 +507,13 @@
         sectionOverview: !esOperador, sensorStatus: !esOperador,
         navInicio: !esOperador, navRegistros: esOperador,
         navGrafico: rolActual === 'admin' || rolActual === 'supervisor',
-        navPrecios: rolActual === 'admin', navAlertas: rolActual === 'admin' || rolActual === 'supervisor',
-        cardFormulario: rolActual === 'admin' || esOperador,
+        navPrecios: rolActual === 'admin', navAlertas: false, // Centro de Alertas oculto: reemplazado por las bandejas
+        cardFormulario: esOperador,
         cardGrafico: rolActual === 'admin' || rolActual === 'supervisor',
-        cardPrecios: rolActual === 'admin', cardAlertas: rolActual === 'admin' || rolActual === 'supervisor',
+        cardPrecios: rolActual === 'admin', cardAlertas: false,
         cardAdmin: rolActual === 'admin', btnEliminar: rolActual === 'admin', cardBandejaSupervisor: rolActual === 'supervisor', cardBandejaEscalamientos: rolActual === 'admin',
         thCheck: rolActual === 'admin', thAccion: esOperador || rolActual === 'supervisor',
-        headingAction: rolActual !== 'supervisor', confirmacionSeparar: esOperador && Boolean(muestraPendiente)
+        headingAction: esOperador
       };
 
       for (const [id, visible] of Object.entries(visibles)) {
@@ -567,7 +533,6 @@
       
       if (esOperador) {
         document.getElementById('tituloFormulario').textContent = '📝 Panel del Operador';
-        document.getElementById('formMuestra').style.display = 'none';
         document.getElementById('panelOperador').style.display = 'block';
         document.getElementById('descFormulario').textContent = 'Revisa el estado de los estanques antes de registrar la muestra.';
         
@@ -580,23 +545,12 @@
           `).join('');
         }
       } else {
-        document.getElementById('tituloFormulario').textContent = '📝 Registrar Nueva Muestra';
-        document.getElementById('formMuestra').style.display = 'block';
         document.getElementById('panelOperador').style.display = 'none';
-        document.getElementById('descFormulario').textContent = 'Ingresa los datos de tu control manual.';
       }
 
       document.getElementById('tituloHistorial').textContent = esOperador ? '📋 Mis muestras' : rolActual === 'supervisor' ? '📋 Historial completo (todos los lotes)' : '📋 Historial de Calidad';
       document.getElementById('tituloGrafico').textContent = rolActual === 'supervisor' ? '📈 Tendencias de Calidad (últimas 24 horas)' : '📈 Tendencias de Calidad (pH, Temp., CE 25 °C y Grasa)';
       document.getElementById('tituloRegistros').textContent = esOperador ? '📋 Mis registros por parámetro' : '📋 Registros por parámetro (todos los lotes)';
-    }
-
-    async function cargarLotes() {
-      const lotes = await request('/api/lotes');
-      const select = document.getElementById('inputLote');
-      const valorActual = select.value;
-      select.innerHTML = lotes.map(l => `<option value="${escapeHtml(l.codigo)}">${escapeHtml(l.codigo)} — ${escapeHtml(l.descripcion)}</option>`).join('');
-      if (valorActual && lotes.some(l => l.codigo === valorActual)) select.value = valorActual;
     }
 
     // ¿La muestra la registró el Operador? (tolera datos antiguos con el nombre en registrado_por)
@@ -1018,20 +972,9 @@
     // EVENT LISTENERS GENERALES
     // ==========================================
     document.getElementById('rolSelect').addEventListener('change', (e) => {
-      rolActual = e.target.value; muestraPendiente = null;
+      rolActual = e.target.value;
       modoReiniciado = false; // analisisActual se restaura desde el backend en cargarDatos()
-      document.getElementById('confirmacionSeparar').classList.add('hidden');
       aplicarPermisosPorRol(); cargarDatos();
-    });
-
-    document.getElementById('formMuestra').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const payload = { lote: document.getElementById('inputLote').value, valor_ph: document.getElementById('inputPh').value, temperatura: document.getElementById('inputTemp').value, volumen_litros: document.getElementById('inputVol').value, incidencia: document.getElementById('inputIncidencia').value.trim(), registrado_por: rolActual === 'operador' ? 'operador' : 'admin' };
-      const button = e.target.querySelector('button'); button.disabled = true;
-      try {
-        const res = await fetch('/api/muestras', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rol': rolActual }, body: JSON.stringify(payload) });
-        if (res.ok) { const creada = await res.json(); e.target.reset(); cargarDatos(); } else { const err = await res.json(); alert(err.error || 'Error'); }
-      } catch (err) { feedback('Error de conexión.'); } finally { button.disabled = false; }
     });
 
     // BOTÓN DE ANÁLISIS DEL OPERADOR
@@ -1575,7 +1518,7 @@
     document.getElementById('checkAll').addEventListener('change', (e) => { document.querySelectorAll('.row-check').forEach(c => c.checked = e.target.checked); });
     
     document.getElementById('btnEliminar').addEventListener('click', async () => {
-      const ids = [...document.querySelectorAll('.row-check:checked')].map(c => c.value); if (!ids.length) return alert('Selecciona al menos una muestra.');
+      const ids = [...document.querySelectorAll('.row-check:checked')].map(c => c.value); if (!ids.length) { feedback('Selecciona al menos una muestra.'); return; }
       try { await request('/api/muestras', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }); document.getElementById('checkAll').checked = false; cargarDatos(); } catch (err) { feedback(err.message); }
     });
 
@@ -1586,14 +1529,20 @@
       if (!enviarAlerta && !resolver) return;
       try {
         if (enviarAlerta) { await request(`/api/alertas/${enviarAlerta.dataset.id}/enviar`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rol: 'supervisor', nombre: 'María' }) }); feedback('Alerta enviada.'); }
-        else { await request(`/api/alertas/${resolver.dataset.id}/resolver`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rol: 'admin', accion: resolver.dataset.accion }) }); feedback('Alerta resuelta.'); }
+        else {
+          const alertaRes = (alertasActuales || []).find((a) => String(a._id) === String(resolver.dataset.id));
+          if (!alertaRes?.muestra_id) throw new Error('No se encontró la muestra asociada a esta alerta.');
+          const mapaAccion = { IGNORAR: 'aprobar', RECHAZAR_LOTE: 'rechazar', LLAMAR_LABORATORIO: 'laboratorio' };
+          await request(`/api/muestras/${alertaRes.muestra_id}/decision-admin`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: mapaAccion[resolver.dataset.accion], nombre: 'Don Pedro (Admin)' }) });
+          feedback('Alerta resuelta.');
+        }
         cargarDatos();
       } catch (err) { feedback(err.message); }
     });
 
     document.getElementById('formNuevoEstanque').addEventListener('submit', async (e) => {
       e.preventDefault(); const button = e.target.querySelector('button'); button.disabled = true;
-      try { const creado = await request('/api/lotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rolSolicitante: rolActual, codigo: document.getElementById('inputCodigoEstanque').value, descripcion: document.getElementById('inputDescEstanque').value, capacidad_litros: document.getElementById('inputCapacidadEstanque').value }) }); e.target.reset(); await cargarLotes(); await cargarDatos(); feedback(`Estanque ${creado.codigo} agregado.`); } catch (err) { feedback(err.message); } finally { button.disabled = false; }
+      try { const creado = await request('/api/lotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rolSolicitante: rolActual, codigo: document.getElementById('inputCodigoEstanque').value, descripcion: document.getElementById('inputDescEstanque').value, capacidad_litros: document.getElementById('inputCapacidadEstanque').value }) }); e.target.reset(); await cargarDatos(); feedback(`Estanque ${creado.codigo} agregado.`); } catch (err) { feedback(err.message); } finally { button.disabled = false; }
     });
 
     document.getElementById('formUmbrales').addEventListener('submit', (e) => e.preventDefault());
@@ -1603,11 +1552,6 @@
       try { await request('/api/config', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rolSolicitante: 'admin', [campo]: document.getElementById(campos[campo]).value }) }); feedback(`Umbral ${campo} actualizado.`); cargarDatos(); } catch (err) { feedback(err.message); }
     });
 
-    document.getElementById('btnSiSeparar').addEventListener('click', async () => {
-      if (!muestraPendiente) return;
-      try { await request(`/api/lotes/${encodeURIComponent(muestraPendiente.lote)}/separar`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rol: 'operador' }) }); document.getElementById('confirmacionSeparar').classList.add('hidden'); feedback(`Lote separado.`); muestraPendiente = null; cargarDatos(); } catch (err) { feedback(err.message); }
-    });
-    document.getElementById('btnNoSeparar').addEventListener('click', () => { document.getElementById('confirmacionSeparar').classList.add('hidden'); feedback('Lote mantenido.'); muestraPendiente = null; });
     document.getElementById('btnReporte').addEventListener('click', () => { document.getElementById('topGrid').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     document.getElementById('tbodyUsuarios').addEventListener('change', async (e) => {
       const select = e.target.closest('.user-rol'); if (!select) return;
@@ -1616,7 +1560,7 @@
 
     // Inicio
     aplicarPermisosPorRol();
-    cargarLotes().then(cargarDatos).catch(() => feedback('Error al cargar lotes.'));
+    cargarDatos();
   </script>
 </body>
 </html>

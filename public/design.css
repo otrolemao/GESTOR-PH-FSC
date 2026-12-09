@@ -510,8 +510,6 @@ footer span { font: 12px 'DM Sans', sans-serif; color: var(--muted); }
 .umbral-info-label { font-size: 10px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .umbral-info p { margin: 0; font-size: 11.5px; line-height: 1.5; color: #4f6055; }
 .umbral-info .badge { font-size: 11px; padding: 4px 8px; }
-.umbral-info-detalle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #7a4a3e !important; }
-.umbral-info-limites { width: 100%; margin-top: auto !important; padding-top: 6px; border-top: 1px dashed #dfe7da; font-size: 9.5px !important; letter-spacing: .15px; color: #7b8b7f !important; }
 
 @media (max-width: 1279px) { .umbrales-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .umbrales-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -884,8 +882,6 @@ header.encabezado {
 
 /* origen real de la muestra (lo escribe renderUmbrales en data-origen) */
 .umbral-node[data-origen="manual"] .monitor-rows li::before      { content: "ESTIMADO"; }
-.umbral-node[data-origen="laboratorio"] .monitor-rows li::before { content: "LABORATORIO"; }
-.umbral-node[data-origen="compensado"] .monitor-rows li::before  { content: "COMPENSADO"; }
 
 /* el flag ⚠/! del JS queda redundante con el badge */
 .monitor-rows .m-flag { display: none; }
@@ -1004,8 +1000,6 @@ header.encabezado {
 
 .origen--medido      { color: var(--origen-medido); }
 .origen--estimado    { color: var(--origen-estimado); border-style: dashed; }
-.origen--inferido    { color: var(--origen-inferido); border-style: dotted; border-width: 2px; }
-.origen--laboratorio { color: var(--origen-laboratorio); background: #fdf6e8; }
 
 /* ==========================================================================
    FASE 4 — CENTRO DE ALERTAS
@@ -1337,3 +1331,16 @@ header.encabezado {
 .kpi-barra { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #e7ebe4; margin: 6px 0; }
 .kpi-barra-ok { background: #3f8f5a; height: 100%; }
 .kpi-barra-rech { background: #c0503f; height: 100%; }
+
+/* ==========================================================================
+   FASE 11 — CENTRADO DE GRILLAS DE ESTANQUES (Umbrales y Bandejas)
+   Escritorio: 4 columnas exactas sin la 5ª vacía. Angosto: tracks fijos
+   auto-fill centrados (los minmax(0,..) se encogen y llenan el contenedor,
+   sin dejar espacio para justify-content).
+   ========================================================================== */
+.umbrales-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: center; }
+@media (max-width: 1279px) { .umbrales-grid { grid-template-columns: repeat(auto-fill, 320px); } }
+@media (max-width: 560px)  { .umbrales-grid { grid-template-columns: minmax(0, 340px); } }
+
+.bandeja-grid { grid-template-columns: repeat(auto-fill, 320px); justify-content: center; }
+@media (max-width: 560px)  { .bandeja-grid { grid-template-columns: minmax(0, 340px); } }
