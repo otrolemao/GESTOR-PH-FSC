@@ -270,6 +270,15 @@
     </div>
   </div>
 
+  <!-- Bandeja de escalamientos del Administrador (vista de crisis) -->
+  <section class="card hidden" id="cardBandejaEscalamientos">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 id="tituloEscalamientos" style="margin:0; border:none; padding:0;">🚨 Bandeja de Escalamientos</h2>
+      <span class="badge badge-crit" id="contadorEscalamientos">0 por decidir</span>
+    </div>
+    <div class="bandeja-grid" id="listaEscalamientos"></div>
+  </section>
+
   <!-- Alertas MongoDB -->
   <div class="card" id="cardAlertas">
     <h2 id="tituloAlertas">🔔 Centro de alertas de calidad</h2>
@@ -281,7 +290,10 @@
     <h2>Panel de administración</h2>
     <h3 style="font-size:0.85rem; color:var(--primary); margin-bottom:10px;">📊 Dashboard financiero</h3>
     <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Litros recibidos</div><div class="kpi-value" id="kpiLitrosRecibidos">0 L</div><div class="kpi-sub">Última muestra por estanque</div></div>
+      <div class="kpi"><div class="kpi-label">Litros rechazados</div><div class="kpi-value" id="kpiLitrosRechazados">0 L</div><div class="kpi-sub">Estanques en estado rechazado</div></div>
       <div class="kpi"><div class="kpi-label">Pérdida estimada</div><div class="kpi-value" id="kpiPerdida">$0</div><div class="kpi-sub" id="kpiPerdidaSub">Leche no vendida: 0 L</div></div>
+      <div class="kpi"><div class="kpi-label">Aprobadas vs. rechazadas</div><div class="kpi-value" id="kpiPctAprobadas">—</div><div class="kpi-barra"><div class="kpi-barra-ok" id="kpiPctBarraOk"></div><div class="kpi-barra-rech" id="kpiPctBarraRech"></div></div><div class="kpi-sub" id="kpiPctSub">Sin decisiones aún</div></div>
       <div class="kpi"><div class="kpi-label">Lotes rechazados</div><div class="kpi-value" id="kpiLotesRechazados">0</div><div class="kpi-sub">Con estado RECHAZADO</div></div>
       <div class="kpi"><div class="kpi-label">Alertas por resolver</div><div class="kpi-value" id="kpiPendientes">0</div><div class="kpi-sub">Enviadas por el supervisor</div></div>
     </div>
@@ -378,6 +390,12 @@
           <span>Registrado por</span><strong id="modalDetalleRegistradoPor">—</strong>
         </div>
         <div class="modal-resumen-fila">
+          <span>Motivo del reporte</span><strong id="modalDetalleMotivo">—</strong>
+        </div>
+        <div class="modal-resumen-fila">
+          <span>Decisión del Admin</span><strong id="modalDetalleDecision">—</strong>
+        </div>
+        <div class="modal-resumen-fila">
           <span>Fecha y hora</span><strong id="modalDetalleFecha">—</strong>
         </div>
         <div class="modal-resumen-fila">
@@ -434,6 +452,56 @@
     </div>
   </div>
 
+  <!-- Modal de decisión final del Administrador (vía resolver existente) -->
+  <div class="modal-overlay hidden" id="modalDecisionAdmin">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalDecisionTitulo">
+      <h3 id="modalDecisionTitulo">Decisión final</h3>
+      <p class="modal-lote">Estanque: <strong id="modalDecisionLote">—</strong></p>
+      <section class="modal-resumen" aria-label="Resumen del análisis escalado">
+        <h4>Resumen del análisis</h4>
+        <div class="modal-resumen-fila">
+          <span>Estado</span><span><span id="modalDecisionFlujo" class="badge badge-crit">ESCALADA</span> <span id="modalDecisionCalidad" class="badge badge-ok">ÓPTIMO</span></span>
+        </div>
+        <div class="modal-resumen-fila">
+          <span>Prioridad</span><span id="modalDecisionPrioridad" class="badge badge-warn">—</span>
+        </div>
+        <div class="modal-resumen-fila">
+          <span>Escalado por</span><strong id="modalDecisionEscaladoPor">—</strong>
+        </div>
+        <div class="modal-resumen-fila">
+          <span>Registrado por</span><strong id="modalDecisionRegistradoPor">—</strong>
+        </div>
+        <div class="modal-resumen-fila">
+          <span>Fecha y hora</span><strong id="modalDecisionFecha">—</strong>
+        </div>
+        <div class="modal-resumen-fila">
+          <span>Motivo del escalamiento</span><strong id="modalDecisionMotivo">—</strong>
+        </div>
+        <div class="modal-resumen-bloque">
+          <span class="modal-resumen-label">Datos del Análisis</span>
+          <div class="modal-metricas" id="modalDecisionMetricas"></div>
+        </div>
+        <div class="modal-resumen-bloque">
+          <span class="modal-resumen-label">Alertas</span>
+          <div class="modal-resumen-alertas" id="modalDecisionAlertas"></div>
+        </div>
+      </section>
+      <span class="modal-resumen-label" id="decisionAccionLabel">Acción</span>
+      <div class="decision-opciones" role="radiogroup" aria-labelledby="decisionAccionLabel">
+        <label class="decision-opcion"><input type="radio" name="decisionAdmin" value="IGNORAR" checked> <span><strong>Aprobar lote</strong><small>Se cierra la escalación sin rechazar el lote.</small></span></label>
+        <label class="decision-opcion"><input type="radio" name="decisionAdmin" value="RECHAZAR_LOTE"> <span><strong>Rechazar lote</strong><small>Marca el lote como rechazado. Motivo obligatorio.</small></span></label>
+        <label class="decision-opcion"><input type="radio" name="decisionAdmin" value="LLAMAR_LABORATORIO"> <span><strong>Enviar a laboratorio</strong><small>Se deriva el lote a análisis de laboratorio.</small></span></label>
+      </div>
+      <label for="modalDecisionMotivoTexto" id="modalDecisionMotivoLabel">Comentario (opcional)</label>
+      <textarea id="modalDecisionMotivoTexto" rows="3" placeholder="Comentario opcional sobre la decisión..."></textarea>
+      <p id="modalDecisionError" class="modal-error hidden" role="alert"></p>
+      <div class="modal-acciones">
+        <button type="button" id="btnCancelarDecision" class="btn-secundario">Cancelar</button>
+        <button type="button" id="btnConfirmarDecision" class="btn-primary">Confirmar decisión</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const chartInstances = {};
     let rolActual = 'admin';
@@ -448,6 +516,7 @@
     let entradaReportePendiente = null; // entrada del escaneo esperando el motivo en el modal
     let muestrasSupervisorActuales = []; // última lista de /api/muestras (busca la muestra de bandeja/tabla)
     let muestraSupervisorPendiente = null; // { muestra, boton } esperando decisión en modal del Supervisor
+    let decisionPendiente = null; // { alerta, muestra, boton } esperando decisión final del Admin
 
     const NOMBRES_ROL = { operador: 'Juan', supervisor: 'María', admin: 'Don Pedro', sensor_esp8266_mock: 'Sensor' };
     const ETIQUETAS_ROL = { operador: 'Operador', supervisor: 'Supervisor', admin: 'Admin', sensor_esp8266_mock: 'Sensor' };
@@ -476,7 +545,7 @@
         cardFormulario: rolActual === 'admin' || esOperador,
         cardGrafico: rolActual === 'admin' || rolActual === 'supervisor',
         cardPrecios: rolActual === 'admin', cardAlertas: rolActual === 'admin' || rolActual === 'supervisor',
-        cardAdmin: rolActual === 'admin', btnEliminar: rolActual === 'admin', cardBandejaSupervisor: rolActual === 'supervisor',
+        cardAdmin: rolActual === 'admin', btnEliminar: rolActual === 'admin', cardBandejaSupervisor: rolActual === 'supervisor', cardBandejaEscalamientos: rolActual === 'admin',
         thCheck: rolActual === 'admin', thAccion: esOperador || rolActual === 'supervisor',
         headingAction: rolActual !== 'supervisor', confirmacionSeparar: esOperador && Boolean(muestraPendiente)
       };
@@ -586,7 +655,7 @@
           alertasActuales = alertas; renderAlertas(alertas);
           const tituloAlertas = document.getElementById('tituloAlertas');
           tituloAlertas.textContent = rolActual === 'supervisor' ? `🔔 Notificaciones (${alertas.length} nuevas)` : `🔔 Alertas del supervisor (${alertas.length} nuevas)`;
-          if (rolActual === 'admin') await cargarPanelAdmin(muestras, alertas);
+          if (rolActual === 'admin') { renderBandejaEscalamientos(alertas, muestras); await cargarPanelAdmin(muestras, alertas); }
         }
         feedback('Actualizado a las ' + new Date().toLocaleTimeString('es-CL'));
       } catch (err) { feedback(err.message); }
@@ -594,11 +663,27 @@
 
     async function cargarPanelAdmin(muestras, alertas) {
       const [lotes, config, usuarios] = await Promise.all([request('/api/lotes'), request('/api/config'), request('/api/usuarios')]);
-      const rechazadas = [...new Map(muestras.filter(m => m.estado_lote === 'RECHAZADO').map(m => [m.lote, m])).values()];
-      const perdida = rechazadas.reduce((sum, m) => sum + Number(m.total_estimado || 0), 0);
-      const litrosNoVendidos = rechazadas.reduce((sum, m) => sum + Number(m.volumen_litros || 0), 0);
+      // Dashboard financiero sobre la última muestra por estanque (sin doble conteo)
+      const ultimasPorLote = [...new Map(muestras.map(m => [m.lote, m])).values()];
+      const esRechazadaUlt = (m) => m.estado_lote === 'RECHAZADO' || m.estado === 'rechazada';
+      const rechazadasUlt = ultimasPorLote.filter(esRechazadaUlt);
+      const aprobadasUlt = ultimasPorLote.filter(m => m.estado === 'aprobada' && !esRechazadaUlt(m));
+      const litrosRecibidos = ultimasPorLote.reduce((s, m) => s + Number(m.volumen_litros || 0), 0);
+      const litrosRechazados = rechazadasUlt.reduce((s, m) => s + Number(m.volumen_litros || 0), 0);
+      const precioReferencia = aprobadasUlt.length
+        ? aprobadasUlt.reduce((s, m) => s + Number(m.precio_litro || 0), 0) / aprobadasUlt.length
+        : 450;
+      const perdida = litrosRechazados * precioReferencia;
+      document.getElementById('kpiLitrosRecibidos').textContent = `${litrosRecibidos.toLocaleString('es-CL')} L`;
+      document.getElementById('kpiLitrosRechazados').textContent = `${litrosRechazados.toLocaleString('es-CL')} L`;
       document.getElementById('kpiPerdida').textContent = formatoCLP(perdida);
-      document.getElementById('kpiPerdidaSub').textContent = `Leche no vendida: ${litrosNoVendidos.toLocaleString('es-CL')} L`;
+      document.getElementById('kpiPerdidaSub').textContent = `Leche no vendida: ${litrosRechazados.toLocaleString('es-CL')} L`;
+      const decisas = aprobadasUlt.length + rechazadasUlt.length;
+      const pctAprobadas = decisas ? Math.round(aprobadasUlt.length / decisas * 100) : null;
+      document.getElementById('kpiPctAprobadas').textContent = pctAprobadas === null ? '—' : `${pctAprobadas}%`;
+      document.getElementById('kpiPctBarraOk').style.width = `${pctAprobadas || 0}%`;
+      document.getElementById('kpiPctBarraRech').style.width = `${pctAprobadas === null ? 0 : 100 - pctAprobadas}%`;
+      document.getElementById('kpiPctSub').textContent = decisas ? `${aprobadasUlt.length} aprobadas · ${rechazadasUlt.length} rechazadas` : 'Sin decisiones aún';
       document.getElementById('kpiLotesRechazados').textContent = lotes.filter(l => l.estado === 'RECHAZADO').length;
       document.getElementById('kpiPendientes').textContent = alertas.length;
 
@@ -632,6 +717,7 @@
         const alertas = m.alertas || [];
         const graves = alertas.some((a) => a.severidad === 'critica' || a.severidad === 'alta');
         const badgeClass = m.calidad === 'CRÍTICO' || m.calidad === 'SOSPECHA_MASTITIS' || graves ? 'badge-crit' : (m.calidad === 'ATENCIÓN' || Number(m.valor_ph) <= 6.6 || alertas.some((a) => a.severidad === 'media')) ? 'badge-warn' : 'badge-ok';
+        const claseEstadoFlujo = { enviada: 'badge-warn', en_revision: 'badge-revision', aprobada: 'badge-ok', rechazada: 'badge-crit', escalada: 'badge-crit' }[m.estado] || 'badge-sin';
         const checkTd = rolActual === 'admin' ? `<td><input type="checkbox" class="row-check" value="${m._id}" aria-label="Seleccionar muestra" /></td>` : '';
         
         const accionTd = (rolActual === 'operador' || rolActual === 'supervisor') ? `
@@ -661,7 +747,7 @@
               <span class="badge ${badgeClass}">${escapeHtml(m.calidad)}</span>
               ${m.estado_lote === 'RECHAZADO' ? ' <span class="badge badge-crit">Separado</span>' : ''}
               <br>
-              <span class="badge" style="margin-top:4px; background:#e2e8f0; color:#475569;">${escapeHtml((m.estado || 'borrador').toUpperCase())}</span>
+              <span class="badge ${claseEstadoFlujo}" style="margin-top:4px;">${escapeHtml((m.estado || 'borrador').toUpperCase())}</span>
             </td>
             ${accionTd}
           </tr>`;
@@ -1202,6 +1288,18 @@
     }
 
     // MODALES DEL SUPERVISOR (detalle solo lectura, rechazar y escalar)
+    // Motivo que escribió el Operador al generar el reporte (vive en historialEstados)
+    function motivoReporteDe(m) {
+      const h = (m && m.historialEstados) || [];
+      return h.find((x) => x.hacia === 'enviada' && x.motivo)?.motivo || h[0]?.motivo || 'Sin motivo registrado';
+    }
+
+    // Decisión final del Admin registrada en el historial (rol 'admin'), si existe
+    function decisionAdminDe(m) {
+      const d = [...((m && m.historialEstados) || [])].reverse().find((h) => h.rol === 'admin');
+      return d ? `${d.hacia.toUpperCase()}${d.motivo ? ' — ' + d.motivo : ''}` : 'Sin decisión registrada';
+    }
+
     function abrirModalDetalle(m) {
       document.getElementById('modalDetalleLote').textContent = m.lote;
       const FLUJO = { enviada: ['ENVIADA', 'badge-warn'], en_revision: ['EN REVISIÓN', 'badge-revision'], aprobada: ['APROBADA', 'badge-ok'], rechazada: ['RECHAZADA', 'badge-crit'], escalada: ['ESCALADA', 'badge-crit'] };
@@ -1214,6 +1312,8 @@
       document.getElementById('modalDetalleRegistradoPor').textContent =
         m.registrado_por_nombre || (NOMBRES_ROL[m.registrado_por] ? `${NOMBRES_ROL[m.registrado_por]} (${ETIQUETAS_ROL[m.registrado_por] || ''})` : (m.registrado_por || '—'));
       document.getElementById('modalDetalleFecha').textContent = new Date(m.fecha).toLocaleString('es-CL');
+      document.getElementById('modalDetalleMotivo').textContent = motivoReporteDe(m);
+      document.getElementById('modalDetalleDecision').textContent = decisionAdminDe(m);
       document.getElementById('modalDetalleOrigen').textContent = m.origen === 'sensor_mock' ? 'Medido' : 'Estimado';
       document.getElementById('modalDetalleMetricas').innerHTML = htmlMetricas(m);
       document.getElementById('modalDetalleAlertas').innerHTML = htmlAlertas(m.alertas);
@@ -1315,6 +1415,127 @@
         await request(`/api/muestras/${muestra._id}/transicion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacia: 'escalada', motivoEscalamiento: `Prioridad ${prioridad}: ${comentario}` }) });
         feedback('Muestra escalada.'); cargarDatos();
       } catch (err) { feedback(err.message); restaurarBotonSupervisor(boton); }
+    });
+
+    // BANDEJA DE ESCALAMIENTOS (Admin): notificaciones del Supervisor por decidir
+    function prioridadDesdeMensaje(mensaje) {
+      const m = /Prioridad\s+(Alta|Media|Baja)/i.exec(mensaje || '');
+      return m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : null;
+    }
+    function clasePrioridad(p) { return p === 'Alta' ? 'badge-crit' : p === 'Media' ? 'badge-warn' : p === 'Baja' ? 'badge-ok' : 'badge-sin'; }
+    function motivoEscalamientoDe(alerta) {
+      return String(alerta.mensaje || '').replace(/^Supervisor escaló el lote [^:]+:\s*/, '').trim() || alerta.mensaje || '—';
+    }
+
+    function renderBandejaEscalamientos(alertasAdmin, muestras) {
+      const cont = document.getElementById('listaEscalamientos');
+      const items = (alertasAdmin || []).filter((a) => a.tipo === 'notificacion_admin');
+      document.getElementById('tituloEscalamientos').textContent = `🚨 Bandeja de Escalamientos (${items.length} por decidir)`;
+      document.getElementById('contadorEscalamientos').textContent = `${items.length} por decidir`;
+
+      if (!items.length) {
+        cont.innerHTML = '<p class="bandeja-vacia">🎉 Sin escalamientos pendientes<br>Cuando el Supervisor escale una muestra, aparecerá aquí.</p>';
+        return;
+      }
+
+      const porId = new Map((muestras || []).map((m) => [String(m._id), m]));
+      cont.innerHTML = items.map((a) => {
+        const m = porId.get(String(a.muestra_id));
+        if (!m) return '';
+        const prioridad = prioridadDesdeMensaje(a.mensaje);
+        const flujoBadge = '<span class="badge badge-crit">ESCALADA</span>' + (prioridad ? ` <span class="badge ${clasePrioridad(prioridad)}">Prioridad ${prioridad}</span>` : '');
+        const pie = `
+          <p class="escalamiento-motivo"><strong>Motivo:</strong> ${escapeHtml(motivoEscalamientoDe(a))}</p>
+          <p class="bandeja-registrado">Escalado por: ${escapeHtml(a.enviada_por || 'Supervisor')} · ${new Date(a.fecha).toLocaleString('es-CL')}</p>
+          <div class="bandeja-acciones">
+            <button type="button" class="btn-warning btn-tomar-decision" data-id="${a._id}" data-muestra="${a.muestra_id}">Tomar Decisión</button>
+          </div>`;
+        return tarjetaEstanqueHTML(m, {
+          claseExtra: 'bandeja-card',
+          atributosExtra: `data-estado-flujo="escalada" data-alerta="${a._id}" data-id="${a.muestra_id}"`,
+          extraEstadoHTML: flujoBadge,
+          pieInfoHTML: pie
+        });
+      }).join('');
+    }
+
+    // MODAL DE DECISIÓN FINAL (Admin, vía resolver existente)
+    function actualizarLabelDecision() {
+      const accion = document.querySelector('input[name="decisionAdmin"]:checked')?.value;
+      const label = document.getElementById('modalDecisionMotivoLabel');
+      const ta = document.getElementById('modalDecisionMotivoTexto');
+      if (accion === 'RECHAZAR_LOTE') { label.textContent = 'Motivo del rechazo (obligatorio)'; ta.placeholder = 'Ej: "Se confirma contaminación, se rechaza el lote"'; }
+      else if (accion === 'LLAMAR_LABORATORIO') { label.textContent = 'Observaciones para el laboratorio (opcional)'; ta.placeholder = 'Ej: "Enviar contramuestra para conteo de células somáticas"'; }
+      else { label.textContent = 'Comentario (opcional)'; ta.placeholder = 'Comentario opcional sobre la decisión...'; }
+    }
+
+    function abrirModalDecision(alerta, muestra, boton) {
+      decisionPendiente = { alerta, muestra, boton };
+      document.getElementById('modalDecisionLote').textContent = muestra.lote;
+      const calEl = document.getElementById('modalDecisionCalidad');
+      calEl.className = 'badge ' + (muestra.calidad === 'ÓPTIMO' ? 'badge-ok' : muestra.calidad === 'ATENCIÓN' ? 'badge-warn' : 'badge-crit');
+      calEl.textContent = muestra.calidad;
+      const prioridad = prioridadDesdeMensaje(alerta.mensaje);
+      const priEl = document.getElementById('modalDecisionPrioridad');
+      priEl.className = 'badge ' + clasePrioridad(prioridad);
+      priEl.textContent = prioridad ? `Prioridad ${prioridad}` : 'Sin prioridad registrada';
+      document.getElementById('modalDecisionEscaladoPor').textContent = alerta.enviada_por || 'Supervisor';
+      document.getElementById('modalDecisionRegistradoPor').textContent =
+        muestra.registrado_por_nombre || (NOMBRES_ROL[muestra.registrado_por] ? `${NOMBRES_ROL[muestra.registrado_por]} (${ETIQUETAS_ROL[muestra.registrado_por] || ''})` : (muestra.registrado_por || '—'));
+      document.getElementById('modalDecisionFecha').textContent = new Date(alerta.fecha || muestra.fecha).toLocaleString('es-CL');
+      document.getElementById('modalDecisionMotivo').textContent = motivoEscalamientoDe(alerta);
+      document.getElementById('modalDecisionMetricas').innerHTML = htmlMetricas(muestra);
+      document.getElementById('modalDecisionAlertas').innerHTML = htmlAlertas(muestra.alertas);
+      document.querySelector('input[name="decisionAdmin"][value="IGNORAR"]').checked = true;
+      const ta = document.getElementById('modalDecisionMotivoTexto'); ta.value = '';
+      const error = document.getElementById('modalDecisionError');
+      error.textContent = ''; error.classList.add('hidden');
+      actualizarLabelDecision();
+      document.getElementById('modalDecisionAdmin').classList.remove('hidden');
+      setTimeout(() => ta.focus(), 30);
+    }
+
+    function cerrarModalDecision() {
+      document.getElementById('modalDecisionAdmin').classList.add('hidden');
+      decisionPendiente = null;
+    }
+
+    document.querySelectorAll('input[name="decisionAdmin"]').forEach((r) => r.addEventListener('change', actualizarLabelDecision));
+    document.getElementById('btnCancelarDecision').addEventListener('click', cerrarModalDecision);
+    document.getElementById('modalDecisionAdmin').addEventListener('click', (ev) => { if (ev.target.id === 'modalDecisionAdmin') cerrarModalDecision(); });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !document.getElementById('modalDecisionAdmin').classList.contains('hidden')) cerrarModalDecision();
+    });
+
+    document.getElementById('btnConfirmarDecision').addEventListener('click', async () => {
+      const pendiente = decisionPendiente;
+      if (!pendiente) return;
+      const { muestra, boton } = pendiente;
+      const accion = document.querySelector('input[name="decisionAdmin"]:checked')?.value;
+      const texto = document.getElementById('modalDecisionMotivoTexto').value.trim();
+      if (accion === 'RECHAZAR_LOTE' && !texto) {
+        const error = document.getElementById('modalDecisionError');
+        error.textContent = 'Escribe el motivo del rechazo.';
+        error.classList.remove('hidden');
+        document.getElementById('modalDecisionMotivoTexto').focus();
+        return;
+      }
+      cerrarModalDecision();
+      if (boton) { boton.dataset.textoOriginal = boton.textContent; boton.disabled = true; boton.textContent = 'Enviando...'; }
+      try {
+        const mapaAccion = { IGNORAR: 'aprobar', RECHAZAR_LOTE: 'rechazar', LLAMAR_LABORATORIO: 'laboratorio' };
+        await request(`/api/muestras/${muestra._id}/decision-admin`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: mapaAccion[accion], motivo: texto || undefined, nombre: 'Don Pedro (Admin)' }) });
+        const etiquetas = { IGNORAR: 'Lote aprobado.', RECHAZAR_LOTE: 'Lote rechazado.', LLAMAR_LABORATORIO: 'Lote enviado a laboratorio.' };
+        feedback(etiquetas[accion] || 'Decisión registrada.'); cargarDatos();
+      } catch (err) { feedback(err.message); restaurarBotonSupervisor(boton); }
+    });
+
+    document.getElementById('listaEscalamientos').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('.btn-tomar-decision');
+      if (!btn || btn.disabled) return;
+      const alerta = (alertasActuales || []).find((a) => String(a._id) === String(btn.dataset.id));
+      const muestra = muestrasSupervisorActuales.find((m) => String(m._id) === String(btn.dataset.muestra));
+      if (alerta && muestra) abrirModalDecision(alerta, muestra, btn);
     });
 
     // ACCIONES DEL SUPERVISOR (bandeja y tabla comparten este handler)

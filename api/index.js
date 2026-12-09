@@ -417,7 +417,7 @@ app.post('/api/lotes', async (req, res, next) => {
 app.get('/api/muestras', async (req, res, next) => {
   try {
     const filtro = normalizarRol(req.query.rol) === 'operador' ? filtroOperador() : {};
-    const muestras = await Muestra.find(filtro).sort({ fecha: -1 }).limit(100);
+    const muestras = await Muestra.find(filtro).sort({ fecha: -1 }).limit(500);
     const ids = muestras.map((m) => m._id);
     const alertas = await Alerta.find({ muestra_id: { $in: ids }, tipo: { $ne: 'notificacion_admin' } }).sort({ fecha: -1 });
     
@@ -509,6 +509,46 @@ app.post('/api/muestras/:id/transicion', async (req, res, next) => {
         resuelta: false, registrado_por: muestra.registrado_por, registrado_por_nombre: muestra.registrado_por_nombre,
         valor_ph: muestra.ph, temperatura: muestra.temperatura, fecha: new Date()
       });
+    }
+
+    res.json(muestra);
+  } catch (err) { next(err); }
+});
+
+// Decisión final del Administrador sobre una muestra escalada.
+// aprobar -> 'aprobada'; rechazar -> 'rechazada' (+ lote rechazado); laboratorio -> sigue 'escalada' con la decisión en el historial.
+app.patch('/api/muestras/:id/decision-admin', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'admin')) return;
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'ID de muestra inválido.' });
+    const accion = String(req.body.accion || '').trim();
+    if (!['aprobar', 'rechazar', 'laboratorio'].includes(accion)) return res.status(400).json({ error: 'Acción inválida.' });
+    const motivo = String(req.body.motivo || '').trim();
+    if (accion === 'rechazar' && !motivo) return res.status(400).json({ error: 'Falta el motivo del rechazo.' });
+
+    const muestra = await Muestra.findById(req.params.id);
+    if (!muestra) return res.status(404).json({ error: 'Muestra no encontrada.' });
+    if (muestra.estado !== 'escalada') {
+      return res.status(409).json({ error: `Solo se puede decidir sobre muestras escaladas (actual: ${muestra.estado}).` });
+    }
+
+    const nombreAdmin = String(req.body.nombre || 'Don Pedro (Admin)').trim();
+    const hacia = accion === 'aprobar' ? 'aprobada' : accion === 'rechazar' ? 'rechazada' : 'escalada';
+    muestra.estado = hacia;
+    muestra.historialEstados.push({ desde: 'escalada', hacia, usuario: nombreAdmin, rol: 'admin', motivo: motivo || undefined });
+    await muestra.save();
+
+    if (accion === 'rechazar') {
+      await Lote.updateMany({ codigo: muestra.lote }, { $set: { estado: 'RECHAZADO' } });
+      await Muestra.updateMany({ lote: muestra.lote }, { $set: { estado_lote: 'RECHAZADO' } });
+    }
+
+    // Cerrar la escalación abierta (sale de la bandeja y del Centro de alertas del Admin).
+    const notificacion = await Alerta.findOne({ muestra_id: muestra._id, tipo: 'notificacion_admin', destinatario: 'ADMIN', resuelta: false }).sort({ fecha: -1 });
+    if (notificacion) {
+      notificacion.resuelta = true;
+      notificacion.accion = { aprobar: 'IGNORAR', rechazar: 'RECHAZAR_LOTE', laboratorio: 'LLAMAR_LABORATORIO' }[accion];
+      await notificacion.save();
     }
 
     res.json(muestra);

@@ -1310,3 +1310,30 @@ header.encabezado {
 
 /* acciones del Supervisor ancladas al fondo del INFO, a todo el ancho */
 .umbral-info .bandeja-acciones { width: 100%; }
+
+/* ==========================================================================
+   FASE 10 — BANDEJA DE ESCALAMIENTOS Y DECISIÓN FINAL (ADMINISTRADOR)
+   ========================================================================== */
+.escalamiento-motivo {
+  font-size: .85rem; color: var(--text);
+  background: #fdf7f5; border: 1px solid #eed7d1; border-radius: 8px;
+  padding: 8px 10px; margin: 0;
+}
+.decision-opciones { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 14px; }
+.modal-card .decision-opcion {
+  display: flex; gap: 10px; align-items: flex-start;
+  text-transform: none; letter-spacing: normal; color: var(--text);
+  font: inherit; margin-bottom: 0;
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; cursor: pointer; background: #fbfcfa;
+}
+.modal-card .decision-opcion:has(input:checked) {
+  border-color: var(--primary); background: #eef5f1;
+  box-shadow: 0 0 0 3px rgba(36, 101, 80, .12);
+}
+.decision-opcion input { margin-top: 3px; flex-shrink: 0; }
+.decision-opcion strong { display: block; font-family: var(--fuente-titulo); }
+.decision-opcion small { color: var(--muted); font-size: .82rem; }
+.kpi-barra { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #e7ebe4; margin: 6px 0; }
+.kpi-barra-ok { background: #3f8f5a; height: 100%; }
+.kpi-barra-rech { background: #c0503f; height: 100%; }
