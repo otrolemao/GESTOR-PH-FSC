@@ -131,12 +131,33 @@ const configSchema = new mongoose.Schema({
   grasa: { type: Number, default: 3.2 }
 });
 
+const analisisSchema = new mongoose.Schema({
+  lote: { type: String, required: true, unique: true, index: true },
+  descripcion: { type: String },
+  volumen_litros: { type: Number },
+  datos: { ph: { type: Number }, temperatura: { type: Number }, conductividad: { type: Number }, grasa: { type: Number } },
+  evaluacion: {
+    estado: { type: String },
+    precio_litro: { type: Number },
+    alertas: [{
+      tipo: { type: String }, parametro: { type: String }, unidad: { type: String },
+      mensaje: { type: String }, detalle: { type: String }, severidad: { type: String },
+      valor_observado: { type: Number }, umbral: { type: Number }
+    }]
+  },
+  escaneado_en: { type: Date, default: Date.now },
+  registrado_por: { type: String },
+  registrado_por_nombre: { type: String, trim: true },
+  reportado_muestra_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Muestra', default: null }
+});
+
 const Sensor = mongoose.models.Sensor || mongoose.model('Sensor', sensorSchema);
 const Lote = mongoose.models.Lote || mongoose.model('Lote', loteSchema);
 const Lectura = mongoose.models.Lectura || mongoose.model('Lectura', lecturaSchema);
 const Muestra = mongoose.models.Muestra || mongoose.model('Muestra', muestraSchema);
 const Alerta = mongoose.models.Alerta || mongoose.model('Alerta', alertaSchema);
 const Config = mongoose.models.Config || mongoose.model('Config', configSchema);
+const AnalisisEnCurso = mongoose.models.AnalisisEnCurso || mongoose.model('AnalisisEnCurso', analisisSchema);
 
 // ==========================================
 // 3. LÓGICA DE CALIDAD
@@ -526,6 +547,68 @@ app.get('/api/operador/escanear', async (req, res, next) => {
   }
 });
 
+// Mismo formato que devuelve GET /escanear, más fecha y marca de reporte.
+function escaneoDesdeAnalisis(doc) {
+  return {
+    lote: doc.lote, descripcion: doc.descripcion,
+    volumen_litros: doc.volumen_litros,
+    datos: doc.datos, evaluacion: doc.evaluacion,
+    fecha: doc.escaneado_en, reportado_muestra_id: doc.reportado_muestra_id || null
+  };
+}
+
+// Persiste el análisis en curso del Operador (1 snapshot por estanque, upsert).
+app.post('/api/operador/analisis-en-curso', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'operador')) return;
+    const escaneos = Array.isArray(req.body.escaneos) ? req.body.escaneos : [];
+    if (!escaneos.length) return res.status(400).json({ error: 'Falta la lista de escaneos.' });
+    const identidad = identidadOperador(req.body.operador, req.body.nombreOperador);
+
+    const guardados = [];
+    for (const e of escaneos) {
+      const loteDoc = await Lote.findOne({ codigo: e.lote, activo: true });
+      if (!loteDoc) return res.status(400).json({ error: `Lote no válido: ${e.lote}` });
+      const doc = await AnalisisEnCurso.findOneAndUpdate(
+        { lote: loteDoc.codigo },
+        {
+          $set: {
+            descripcion: loteDoc.descripcion,
+            volumen_litros: Number(e.volumen_litros) || VOLUMENES_POR_LOTE[loteDoc.codigo] || 1000,
+            datos: e.datos || {},
+            evaluacion: e.evaluacion || {},
+            escaneado_en: new Date(),
+            registrado_por: identidad.registrado_por,
+            registrado_por_nombre: identidad.registrado_por_nombre,
+            reportado_muestra_id: null
+          }
+        },
+        { upsert: true, new: true }
+      );
+      guardados.push(escaneoDesdeAnalisis(doc));
+    }
+    res.status(201).json(guardados);
+  } catch (err) { next(err); }
+});
+
+// Análisis en curso persistido (lo restauran Operador y Supervisor).
+app.get('/api/operador/analisis-en-curso', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, ['operador', 'supervisor', 'admin'])) return;
+    const docs = await AnalisisEnCurso.find().sort({ lote: 1 });
+    res.json(docs.map(escaneoDesdeAnalisis));
+  } catch (err) { next(err); }
+});
+
+// Apagar sensores: se borra todo el análisis en curso persistido.
+app.delete('/api/operador/analisis-en-curso', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'operador')) return;
+    const resultado = await AnalisisEnCurso.deleteMany({});
+    res.json({ eliminados: resultado.deletedCount });
+  } catch (err) { next(err); }
+});
+
 app.post('/api/operador/registrar', async (req, res, next) => {
   try {
     const { lote, ph, temperatura, conductividad, grasa, volumen_litros, motivo, operador, nombreOperador } = req.body;
@@ -552,6 +635,8 @@ app.post('/api/operador/registrar', async (req, res, next) => {
     for (const alerta of evaluacion.alertas) {
       await Alerta.create({ ...alerta, muestra_id: muestra._id, lote, ...identidad, valor_ph: ph, temperatura });
     }
+    // El snapshot de ese estanque queda marcado como reportado (no se sugiere duplicar).
+    await AnalisisEnCurso.updateOne({ lote }, { $set: { reportado_muestra_id: muestra._id } });
     res.status(201).json(muestra);
   } catch (err) { 
     console.error("Error al registrar desde operador:", err);

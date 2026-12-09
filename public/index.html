@@ -118,6 +118,15 @@
     </div>
   </div>
   
+  <!-- Bandeja de entrada del Supervisor (solo rol supervisor) -->
+  <section class="card hidden" id="cardBandejaSupervisor">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 id="tituloBandeja" style="margin:0; border:none; padding:0;">📥 Bandeja del Supervisor</h2>
+      <span class="badge badge-warn" id="contadorBandeja">0 pendientes</span>
+    </div>
+    <div class="bandeja-grid" id="listaBandejaSupervisor"></div>
+  </section>
+
   <div class="grid-top" id="topGrid">
     <!-- Panel del Operador / Formulario Admin -->
     <div class="card" id="cardFormulario" style="margin-bottom: 0; padding: 20px;">
@@ -355,6 +364,76 @@
     </div>
   </div>
 
+  <!-- Modal de detalle de muestra (Supervisor, solo lectura) -->
+  <div class="modal-overlay hidden" id="modalDetalleSupervisor">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalDetalleTitulo">
+      <h3 id="modalDetalleTitulo">Detalle de la muestra</h3>
+      <p class="modal-lote">Estanque: <strong id="modalDetalleLote">—</strong></p>
+      <section class="modal-resumen" aria-label="Resumen de la muestra">
+        <h4>Resumen de la muestra</h4>
+        <div class="modal-resumen-fila">
+          <span>Estado</span><span><span id="modalDetalleEstadoFlujo" class="badge badge-warn">ENVIADA</span> <span id="modalDetalleCalidad" class="badge badge-ok">ÓPTIMO</span></span>
+        </div>
+        <div class="modal-resumen-fila">
+          <span>Registrado por</span><strong id="modalDetalleRegistradoPor">—</strong>
+        </div>
+        <div class="modal-resumen-fila">
+          <span>Fecha y hora</span><strong id="modalDetalleFecha">—</strong>
+        </div>
+        <div class="modal-resumen-fila">
+          <span>Origen</span><strong id="modalDetalleOrigen">—</strong>
+        </div>
+        <div class="modal-resumen-bloque">
+          <span class="modal-resumen-label">Datos del Análisis</span>
+          <div class="modal-metricas" id="modalDetalleMetricas"></div>
+        </div>
+        <div class="modal-resumen-bloque">
+          <span class="modal-resumen-label">Alertas</span>
+          <div class="modal-resumen-alertas" id="modalDetalleAlertas"></div>
+        </div>
+      </section>
+      <div class="modal-acciones">
+        <button type="button" id="btnCerrarDetalle" class="btn-secundario">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de rechazo del Supervisor (motivo obligatorio) -->
+  <div class="modal-overlay hidden" id="modalRechazar">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalRechazarTitulo">
+      <h3 id="modalRechazarTitulo">Rechazar muestra</h3>
+      <p class="modal-lote"><span id="modalRechazarResumen">—</span></p>
+      <label for="modalRechazarMotivo">Motivo del rechazo (obligatorio)</label>
+      <textarea id="modalRechazarMotivo" rows="4" placeholder='Ej: "Muestra fuera de rango, se requiere nueva toma"'></textarea>
+      <p id="modalRechazarError" class="modal-error hidden" role="alert"></p>
+      <div class="modal-acciones">
+        <button type="button" id="btnCancelarRechazo" class="btn-secundario">Cancelar</button>
+        <button type="button" id="btnConfirmarRechazo" class="btn-danger">Rechazar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de escalamiento del Supervisor (prioridad + comentario obligatorio) -->
+  <div class="modal-overlay hidden" id="modalEscalar">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalEscalarTitulo">
+      <h3 id="modalEscalarTitulo">Escalar al Administrador</h3>
+      <p class="modal-lote"><span id="modalEscalarResumen">—</span></p>
+      <label for="modalEscalarPrioridad">Prioridad</label>
+      <select id="modalEscalarPrioridad">
+        <option value="Alta" selected>Alta</option>
+        <option value="Media">Media</option>
+        <option value="Baja">Baja</option>
+      </select>
+      <label for="modalEscalarComentario">Comentario (obligatorio)</label>
+      <textarea id="modalEscalarComentario" rows="4" placeholder='Ej: "Se requiere decisión inmediata del Administrador"'></textarea>
+      <p id="modalEscalarError" class="modal-error hidden" role="alert"></p>
+      <div class="modal-acciones">
+        <button type="button" id="btnCancelarEscalar" class="btn-secundario">Cancelar</button>
+        <button type="button" id="btnConfirmarEscalar" class="btn-warning">Escalar</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const chartInstances = {};
     let rolActual = 'admin';
@@ -367,6 +446,8 @@
     let analizando = false;
     let analisisActual = null; // null = Operador sin analizar: tarjetas vacías (sin datos)
     let entradaReportePendiente = null; // entrada del escaneo esperando el motivo en el modal
+    let muestrasSupervisorActuales = []; // última lista de /api/muestras (busca la muestra de bandeja/tabla)
+    let muestraSupervisorPendiente = null; // { muestra, boton } esperando decisión en modal del Supervisor
 
     const NOMBRES_ROL = { operador: 'Juan', supervisor: 'María', admin: 'Don Pedro', sensor_esp8266_mock: 'Sensor' };
     const ETIQUETAS_ROL = { operador: 'Operador', supervisor: 'Supervisor', admin: 'Admin', sensor_esp8266_mock: 'Sensor' };
@@ -395,7 +476,7 @@
         cardFormulario: rolActual === 'admin' || esOperador,
         cardGrafico: rolActual === 'admin' || rolActual === 'supervisor',
         cardPrecios: rolActual === 'admin', cardAlertas: rolActual === 'admin' || rolActual === 'supervisor',
-        cardAdmin: rolActual === 'admin', btnEliminar: rolActual === 'admin',
+        cardAdmin: rolActual === 'admin', btnEliminar: rolActual === 'admin', cardBandejaSupervisor: rolActual === 'supervisor',
         thCheck: rolActual === 'admin', thAccion: esOperador || rolActual === 'supervisor',
         headingAction: rolActual !== 'supervisor', confirmacionSeparar: esOperador && Boolean(muestraPendiente)
       };
@@ -449,6 +530,11 @@
       if (valorActual && lotes.some(l => l.codigo === valorActual)) select.value = valorActual;
     }
 
+    // ¿La muestra la registró el Operador? (tolera datos antiguos con el nombre en registrado_por)
+    function esRegistroOperador(m) {
+      return /operador/i.test(m.registrado_por || '') || /operador/i.test(m.registrado_por_nombre || '');
+    }
+
     async function cargarDatos() {
       try {
         const esOperador = rolActual === 'operador';
@@ -457,7 +543,31 @@
         
         if (!modoReiniciado) {
           renderTabla(muestras);
-          renderUmbrales(esOperador ? (analisisActual || []) : muestras);
+          muestrasSupervisorActuales = muestras;
+          if (rolActual === 'supervisor') renderBandeja(muestras);
+
+          // Análisis en curso persistido: el Operador lo restaura si no tiene uno
+          // en memoria (recarga / vuelta de otro rol); el Supervisor lo refleja.
+          let snapshots = [];
+          if (esOperador && !analisisActual) {
+            try {
+              const docs = await request('/api/operador/analisis-en-curso');
+              if (docs.length) {
+                analisisActual = docs.map(pseudoMuestraDesdeEscaneo);
+                document.getElementById('btnApagar').style.display = 'block';
+              }
+            } catch { /* sin restauración posible: las tarjetas quedan en gris */ }
+          } else if (rolActual === 'supervisor') {
+            try { snapshots = (await request('/api/operador/analisis-en-curso')).map(pseudoMuestraDesdeEscaneo); }
+            catch { snapshots = []; }
+          }
+
+          // Umbrales: Operador = su análisis en curso; Supervisor = snapshot persistido
+          // o, si no hay, lo registrado por el Operador (gris si un estanque aún no tiene);
+          // Admin = historial completo.
+          renderUmbrales(esOperador ? (analisisActual || [])
+            : rolActual === 'supervisor' ? [...snapshots, ...muestras.filter(esRegistroOperador)]
+            : muestras);
           renderGrafico(muestras);
         }
         
@@ -526,7 +636,7 @@
         
         const accionTd = (rolActual === 'operador' || rolActual === 'supervisor') ? `
           <td id="acciones-${m._id}">
-             ${m.estado === 'enviada' && rolActual === 'supervisor' ? `<button class="btn-primary btn-tomar" data-id="${m._id}" style="padding:4px 8px; font-size:0.75rem;">Tomar</button>` : ''}
+             ${rolActual === 'supervisor' ? `<button class="btn-secundario btn-ver-detalle" data-id="${m._id}" style="padding:4px 8px; font-size:0.75rem;">Ver detalle</button>` : ''}${m.estado === 'enviada' && rolActual === 'supervisor' ? `<button class="btn-primary btn-tomar" data-id="${m._id}" style="padding:4px 8px; font-size:0.75rem;">Tomar</button>` : ''}
              ${m.estado === 'en_revision' && rolActual === 'supervisor' ? `
                <div style="display:flex; gap:4px; flex-wrap:wrap;">
                  <button class="btn-primary btn-aprobar" data-id="${m._id}" style="padding:4px 8px; font-size:0.75rem; background:#16a34a; border-color:#16a34a;">Aprobar</button>
@@ -614,28 +724,17 @@
         calidad: e.evaluacion.estado,
         estado: 'borrador',
         origen: 'sensor_mock',
-        fecha: new Date().toISOString(),
+        fecha: e.fecha ? new Date(e.fecha).toISOString() : new Date().toISOString(),
         alertas: e.evaluacion.alertas || [],
         _esEscaneo: true,
-        _pendienteReporte: true
+        _pendienteReporte: !e.reportado_muestra_id,
+        _reportadoMuestraId: e.reportado_muestra_id || null
       };
     }
 
-    function renderUmbrales(muestras) {
-      const cont = document.getElementById('umbralesGrid');
-      const todosLosLotes = ['ESTANQUE-A', 'ESTANQUE-B', 'ESTANQUE-C', 'ESTANQUE-D'];
-
-      // Una tarjeta por lote (la muestra más reciente), nunca slice(0,4) del historial.
-      const porLote = new Map();
-      if (!modoReiniciado) {
-        for (const m of (muestras || [])) {
-          if (m && m.lote && !porLote.has(m.lote)) porLote.set(m.lote, m);
-        }
-      }
-
-      cont.innerHTML = todosLosLotes.map((lote) => {
-        const m = porLote.get(lote);
-        if (!m) return crearTanqueVacio(lote);
+    // Componente compartido de tarjeta de estanque (vista Operador y Bandeja del Supervisor)
+    function tarjetaEstanqueHTML(m, opciones = {}) {
+      const { pieInfoHTML = '', extraEstadoHTML = '', claseExtra = '', atributosExtra = '' } = opciones;
         const ph = Number(m.valor_ph), temperatura = Number(m.temperatura), conductividad = m.conductividad != null ? Number(m.conductividad) : null, grasa = m.grasa != null ? Number(m.grasa) : null;
         
         const metricas = [
@@ -663,23 +762,10 @@
         const altoVisor = 60; const altoNivel = Math.round(altoVisor * nivel); const yNivel = 90 + (altoVisor - altoNivel);
 
         // Badges de alerta dentro del panel INFO (máx. 3 + '+N')
-        const badgesAlertas = alertas.length ? alertas.slice(0, 3).map((a) => {
-          const sev = ['critica', 'alta', 'media', 'info'].includes(a.severidad) ? a.severidad : 'media';
-          const clase = sev === 'critica' || sev === 'alta' ? 'badge-crit' : sev === 'media' ? 'badge-warn' : 'badge-ok';
-          const parametro = PARAMETRO_POR_TIPO[a.tipo] || a.parametro || 'pH';
-          const parametroTxt = parametro === 'pH' ? 'pH' : String(parametro).toUpperCase();
-          return `<span class="badge ${clase}" title="${escapeHtml(a.detalle || a.mensaje || '')}">${TEXTO_SEVERIDAD[sev]} · ${escapeHtml(parametroTxt)}</span>`;
-        }).join('') + (alertas.length > 3 ? `<span class="umbral-alertas-extra">+${alertas.length - 3}</span>` : '') : '<p>Sin alertas</p>';
-
-        // Botón de reporte dentro de la tarjeta (solo Operador con escaneo pendiente)
-        const botonReporte = rolActual === 'operador' && m._esEscaneo
-          ? (m._pendienteReporte
-              ? `<button class="btn-primary btn-reportar" data-lote="${escapeHtml(m.lote)}" style="width:100%; padding:10px; font-size:0.9rem;">📝 Generar Reporte</button>`
-              : `<button class="btn-primary btn-reportar is-enviado" data-lote="${escapeHtml(m.lote)}" disabled style="width:100%; padding:10px; font-size:0.9rem;">✅ Reporte Enviado</button>`)
-          : '';
+        const badgesAlertas = badgesAlertaHTML(alertas) || '<p>Sin alertas</p>';
 
         return `
-          <article class="umbral-node" data-estado="${estadoNodo}" data-origen="${escapeHtml(m.origen || 'manual')}">
+          <article class="umbral-node ${claseExtra}" data-estado="${estadoNodo}" data-origen="${escapeHtml(m.origen || 'manual')}" ${atributosExtra}>
             <div class="tank-wrap">
               <svg class="tank-svg" viewBox="0 0 260 280"><rect x="60" y="238" width="9" height="30" rx="2" fill="url(#tankAceroOscuro)"/><rect x="191" y="238" width="9" height="30" rx="2" fill="url(#tankAceroOscuro)"/><path d="M69 252 L191 264 M191 252 L69 264" fill="none" stroke="#8b979e" stroke-width="2.5"/><path d="M30 210 L230 210 L160 250 Q130 260 100 250 Z" fill="url(#tankAcero)" stroke="#5f6a70" stroke-width="1.5"/><rect x="30" y="40" width="200" height="170" fill="url(#tankAcero)"/><rect x="30" y="40" width="11" height="170" fill="#4f5a60" opacity=".42"/><rect x="219" y="40" width="11" height="170" fill="#4f5a60" opacity=".42"/><rect x="70" y="40" width="20" height="170" fill="#ffffff" opacity=".2"/><rect x="30" y="86" width="200" height="7" fill="url(#tankBanda)" opacity=".9"/><rect x="30" y="150" width="200" height="7" fill="url(#tankBanda)" opacity=".9"/><ellipse cx="130" cy="40" rx="100" ry="18" fill="url(#tankTapa)" stroke="#5f6a70" stroke-width="1.5"/><ellipse cx="130" cy="40" rx="78" ry="11" fill="none" stroke="#ffffff" stroke-width="1" opacity=".35"/><rect x="116" y="16" width="28" height="24" rx="3" fill="url(#tankAceroOscuro)" stroke="#5f6a70" stroke-width="1.2"/><ellipse cx="130" cy="16" rx="14" ry="5" fill="#dbe3e6" stroke="#5f6a70" stroke-width="1.2"/><path d="M175 34 h18 v-16" fill="none" stroke="#8b979e" stroke-width="4" stroke-linecap="round"/><circle cx="193" cy="18" r="4" fill="#9fabb1" stroke="#5f6a70"/><rect x="58" y="32" width="10" height="8" fill="#6f7a80"/><circle class="tank-beacon" cx="63" cy="26" r="7"/><rect x="222" y="90" width="7" height="60" rx="3.5" fill="#eaf1ee" stroke="#5f6a70" stroke-width="1.2"/><rect x="224" y="${yNivel}" width="3" height="${altoNivel}" rx="1.5" fill="#8fbf9a"/><rect x="121" y="250" width="18" height="12" rx="2" fill="url(#tankAceroOscuro)" stroke="#5f6a70"/><circle cx="130" cy="263" r="6" fill="#9fabb1" stroke="#5f6a70" stroke-width="1.5"/></svg>
               ${estadoNodo === 'crit' ? '<span class="tank-alert-flag" title="Supera el umbral">⚠</span>' : ''}
@@ -697,12 +783,39 @@
               <div class="umbral-info-estado">
                 <span class="umbral-info-label">Estado</span>
                 <span class="badge ${claseEstado}">${escapeHtml(textoEstado)}</span>
+                ${extraEstadoHTML}
               </div>
               <div class="umbral-alertas">${badgesAlertas}</div>
               <p>Temp: ${temperatura.toFixed(1)} °C · ${Number(m.volumen_litros || 0).toLocaleString('es-CL')} L</p>
-              ${botonReporte}
+              ${pieInfoHTML}
             </div>
           </article>`;
+    }
+
+    function renderUmbrales(muestras) {
+      const cont = document.getElementById('umbralesGrid');
+      const todosLosLotes = ['ESTANQUE-A', 'ESTANQUE-B', 'ESTANQUE-C', 'ESTANQUE-D'];
+
+      // Una tarjeta por lote (la muestra más reciente), nunca slice(0,4) del historial.
+      const porLote = new Map();
+      if (!modoReiniciado) {
+        for (const m of (muestras || [])) {
+          if (m && m.lote && !porLote.has(m.lote)) porLote.set(m.lote, m);
+        }
+      }
+
+      cont.innerHTML = todosLosLotes.map((lote) => {
+        const m = porLote.get(lote);
+        if (!m) return crearTanqueVacio(lote);
+
+        // Botón de reporte dentro de la tarjeta (solo Operador con escaneo pendiente)
+        const botonReporte = rolActual === 'operador' && m._esEscaneo
+          ? (m._pendienteReporte
+              ? `<button class="btn-primary btn-reportar" data-lote="${escapeHtml(m.lote)}" style="width:100%; padding:10px; font-size:0.9rem;">📝 Generar Reporte</button>`
+              : `<button class="btn-primary btn-reportar is-enviado" data-lote="${escapeHtml(m.lote)}" disabled style="width:100%; padding:10px; font-size:0.9rem;">✅ Reporte Enviado</button>`)
+          : '';
+
+        return tarjetaEstanqueHTML(m, { pieInfoHTML: botonReporte });
       }).join('');
     }
 
@@ -820,7 +933,7 @@
     // ==========================================
     document.getElementById('rolSelect').addEventListener('change', (e) => {
       rolActual = e.target.value; muestraPendiente = null;
-      analisisActual = null; modoReiniciado = false;
+      modoReiniciado = false; // analisisActual se restaura desde el backend en cargarDatos()
       document.getElementById('confirmacionSeparar').classList.add('hidden');
       aplicarPermisosPorRol(); cargarDatos();
     });
@@ -861,7 +974,13 @@
           analisisActual = estanques.map(pseudoMuestraDesdeEscaneo);
           renderUmbrales(analisisActual);
 
-          feedback('Análisis completado. Genera los reportes necesarios.');
+          // Persistir el análisis en curso (sobrevive a recarga y cambio de rol)
+          let persistido = true;
+          try {
+            await request('/api/operador/analisis-en-curso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ escaneos: estanques, operador: 'operador', nombreOperador: NOMBRE_OPERADOR }) });
+          } catch (errPersist) { persistido = false; console.error(errPersist); }
+
+          feedback(persistido ? 'Análisis completado. Genera los reportes necesarios.' : 'Análisis completado, pero no se pudo persistir en el servidor.');
           document.getElementById('btnApagar').style.display = 'block';
         }
 
@@ -887,16 +1006,64 @@
     });
 
     // BOTÓN APAGAR SENSORES
-    document.getElementById('btnApagar').addEventListener('click', () => {
+    document.getElementById('btnApagar').addEventListener('click', async () => {
       modoReiniciado = true;
       analisisActual = null;
       document.getElementById('btnApagar').style.display = 'none';
-      feedback('Sensores apagados. Los umbrales vuelven a estar vacíos.');
       renderUmbrales([]);
       renderTabla([]);
+      try {
+        await request('/api/operador/analisis-en-curso', { method: 'DELETE' });
+        feedback('Sensores apagados. Los umbrales vuelven a estar vacíos.');
+      } catch (err) {
+        feedback('Sensores apagados en pantalla, pero no se pudo borrar el análisis persistido: ' + err.message);
+      }
     });
 
     // BOTÓN GENERAR REPORTE (dentro de cada tarjeta INFO del Operador)
+    // HTML compartido de métricas y alertas (modal del Operador y modales del Supervisor)
+    function htmlMetricas(entrada) {
+      const defs = [
+        { tipo: 'pH', etiqueta: 'pH', valor: entrada.valor_ph, unidad: '', dec: 2 },
+        { tipo: 'temperatura', etiqueta: 'Temp.', valor: entrada.temperatura, unidad: '°C', dec: 1 },
+        { tipo: 'conductividad', etiqueta: 'CE 25 °C', valor: entrada.conductividad, unidad: 'mS/cm', dec: 2 },
+        { tipo: 'grasa', etiqueta: 'Grasa', valor: entrada.grasa, unidad: '%', dec: 2 }
+      ];
+      const TEXTO_METRICA = { ok: 'Óptimo', warn: 'Atención', crit: 'Crítico', sin: 'Sin dato' };
+      return defs.map((d) => {
+        const n = d.valor != null ? Number(d.valor) : NaN;
+        const est = Number.isFinite(n) ? estadoMetrica(d.tipo, n) : 'sin';
+        const clase = est === 'crit' ? 'badge-crit' : est === 'warn' ? 'badge-warn' : est === 'ok' ? 'badge-ok' : 'badge-sin';
+        const valorTxt = Number.isFinite(n) ? `${n.toFixed(d.dec)} ${d.unidad}`.trim() : '—';
+        return `<div class="modal-metrica"><span class="modal-metrica-label">${d.etiqueta}</span><strong>${valorTxt}</strong><span class="badge ${clase}">${TEXTO_METRICA[est]}</span></div>`;
+      }).join('');
+    }
+
+    function htmlAlertas(alertas) {
+      const lista = alertas || [];
+      if (!lista.length) return '<p class="modal-sin-alertas">Sin alertas</p>';
+      return `<ul class="modal-alerta-lista">${lista.map((a) => {
+        const sev = ['critica', 'alta', 'media', 'info'].includes(a.severidad) ? a.severidad : 'media';
+        const clase = sev === 'critica' || sev === 'alta' ? 'badge-crit' : sev === 'media' ? 'badge-warn' : 'badge-ok';
+        const parametro = PARAMETRO_POR_TIPO[a.tipo] || a.parametro || 'pH';
+        const parametroTxt = parametro === 'pH' ? 'pH' : String(parametro).toUpperCase();
+        return `<li><span class="badge ${clase}">${TEXTO_SEVERIDAD[sev]} · ${escapeHtml(parametroTxt)}</span><span class="modal-alerta-detalle" title="${escapeHtml(a.detalle || '')}">${escapeHtml(a.mensaje || '')}</span></li>`;
+      }).join('')}</ul>`;
+    }
+
+    function badgesAlertaHTML(alertas, maximo = 3) {
+      const lista = alertas || [];
+      if (!lista.length) return '';
+      const visibles = lista.slice(0, maximo).map((a) => {
+        const sev = ['critica', 'alta', 'media', 'info'].includes(a.severidad) ? a.severidad : 'media';
+        const clase = sev === 'critica' || sev === 'alta' ? 'badge-crit' : sev === 'media' ? 'badge-warn' : 'badge-ok';
+        const parametro = PARAMETRO_POR_TIPO[a.tipo] || a.parametro || 'pH';
+        const parametroTxt = parametro === 'pH' ? 'pH' : String(parametro).toUpperCase();
+        return `<span class="badge ${clase}" title="${escapeHtml(a.detalle || a.mensaje || '')}">${TEXTO_SEVERIDAD[sev]} · ${escapeHtml(parametroTxt)}</span>`;
+      }).join('');
+      return visibles + (lista.length > maximo ? `<span class="umbral-alertas-extra">+${lista.length - maximo}</span>` : '');
+    }
+
     function rellenarResumenReporte(entrada) {
       const claseCalidad = entrada.calidad === 'ÓPTIMO' ? 'badge-ok'
         : entrada.calidad === 'ATENCIÓN' ? 'badge-warn' : 'badge-crit';
@@ -907,31 +1074,8 @@
       document.getElementById('modalResumenOperador').textContent = NOMBRE_OPERADOR;
       document.getElementById('modalResumenFecha').textContent = new Date().toLocaleString('es-CL');
 
-      const defs = [
-        { tipo: 'pH', etiqueta: 'pH', valor: entrada.valor_ph, unidad: '', dec: 2 },
-        { tipo: 'temperatura', etiqueta: 'Temp.', valor: entrada.temperatura, unidad: '°C', dec: 1 },
-        { tipo: 'conductividad', etiqueta: 'CE 25 °C', valor: entrada.conductividad, unidad: 'mS/cm', dec: 2 },
-        { tipo: 'grasa', etiqueta: 'Grasa', valor: entrada.grasa, unidad: '%', dec: 2 }
-      ];
-      const TEXTO_METRICA = { ok: 'Óptimo', warn: 'Atención', crit: 'Crítico', sin: 'Sin dato' };
-      document.getElementById('modalResumenMetricas').innerHTML = defs.map((d) => {
-        const n = d.valor != null ? Number(d.valor) : NaN;
-        const est = Number.isFinite(n) ? estadoMetrica(d.tipo, n) : 'sin';
-        const clase = est === 'crit' ? 'badge-crit' : est === 'warn' ? 'badge-warn' : est === 'ok' ? 'badge-ok' : 'badge-sin';
-        const valorTxt = Number.isFinite(n) ? `${n.toFixed(d.dec)} ${d.unidad}`.trim() : '—';
-        return `<div class="modal-metrica"><span class="modal-metrica-label">${d.etiqueta}</span><strong>${valorTxt}</strong><span class="badge ${clase}">${TEXTO_METRICA[est]}</span></div>`;
-      }).join('');
-
-      const alertas = entrada.alertas || [];
-      document.getElementById('modalResumenAlertas').innerHTML = alertas.length
-        ? `<ul class="modal-alerta-lista">${alertas.map((a) => {
-            const sev = ['critica', 'alta', 'media', 'info'].includes(a.severidad) ? a.severidad : 'media';
-            const clase = sev === 'critica' || sev === 'alta' ? 'badge-crit' : sev === 'media' ? 'badge-warn' : 'badge-ok';
-            const parametro = PARAMETRO_POR_TIPO[a.tipo] || a.parametro || 'pH';
-            const parametroTxt = parametro === 'pH' ? 'pH' : String(parametro).toUpperCase();
-            return `<li><span class="badge ${clase}">${TEXTO_SEVERIDAD[sev]} · ${escapeHtml(parametroTxt)}</span><span class="modal-alerta-detalle" title="${escapeHtml(a.detalle || '')}">${escapeHtml(a.mensaje || '')}</span></li>`;
-          }).join('')}</ul>`
-        : '<p class="modal-sin-alertas">Sin alertas</p>';
+      document.getElementById('modalResumenMetricas').innerHTML = htmlMetricas(entrada);
+      document.getElementById('modalResumenAlertas').innerHTML = htmlAlertas(entrada.alertas);
     }
 
     function abrirModalReporte(entrada) {
@@ -1007,39 +1151,203 @@
       if (ev.key === 'Escape' && !document.getElementById('modalReporte').classList.contains('hidden')) cerrarModalReporte();
     });
 
-    // ACCIONES EN TABLA (SUPERVISOR)
-    document.getElementById('tbodyHistorial').addEventListener('click', async (e) => {
-      const btnTomar = e.target.closest('.btn-tomar');
-      const btnAprobar = e.target.closest('.btn-aprobar');
-      const btnRechazar = e.target.closest('.btn-rechazar');
-      const btnEscalar = e.target.closest('.btn-escalar');
+    // BANDEJA DEL SUPERVISOR (muestras enviada / en_revision, sobre la tabla)
+    function renderBandeja(muestras) {
+      const cont = document.getElementById('listaBandejaSupervisor');
+      const pendientes = (muestras || []).filter((m) => m.estado === 'enviada' || m.estado === 'en_revision');
+      document.getElementById('tituloBandeja').textContent = `📥 Bandeja del Supervisor (${pendientes.length} pendiente${pendientes.length === 1 ? '' : 's'})`;
+      document.getElementById('contadorBandeja').textContent = `${pendientes.length} pendiente${pendientes.length === 1 ? '' : 's'}`;
+
+      if (!pendientes.length) {
+        cont.innerHTML = '<p class="bandeja-vacia">🎉 Sin muestras pendientes<br>Las muestras que envíe el Operador aparecerán aquí.</p>';
+        return;
+      }
+
+      // Una tarjeta por estanque, con su muestra pendiente más reciente
+      // (la lista ya viene ordenada por fecha desc).
+      const porLote = new Map();
+      const conteoPorLote = new Map();
+      for (const m of pendientes) {
+        conteoPorLote.set(m.lote, (conteoPorLote.get(m.lote) || 0) + 1);
+        if (!porLote.has(m.lote)) porLote.set(m.lote, m);
+      }
+
+      cont.innerHTML = todosLosLotesBandeja(porLote).map((m) => {
+        const esEnviada = m.estado === 'enviada';
+        const flujoBadge = esEnviada ? '<span class="badge badge-warn">ENVIADA</span>' : '<span class="badge badge-revision">EN REVISIÓN</span>';
+        const quien = m.registrado_por_nombre || NOMBRES_ROL[m.registrado_por] || m.registrado_por || 'Operador';
+        const extras = conteoPorLote.get(m.lote) - 1;
+        const pieInfo = `
+          <p class="bandeja-registrado">Registrado por: ${escapeHtml(quien)}${extras ? ` · +${extras} pendiente${extras > 1 ? 's' : ''} en este estanque` : ''}</p>
+          <div class="bandeja-acciones">
+            <button type="button" class="btn-secundario btn-ver-detalle" data-id="${m._id}">Ver detalle</button>
+            ${esEnviada
+              ? `<button type="button" class="btn-primary btn-tomar" data-id="${m._id}">Tomar</button>`
+              : `<button type="button" class="btn-primary btn-aprobar" data-id="${m._id}" style="background:#16a34a; border-color:#16a34a;">Aprobar</button>
+                 <button type="button" class="btn-danger btn-rechazar" data-id="${m._id}">Rechazar</button>
+                 <button type="button" class="btn-warning btn-escalar" data-id="${m._id}">Escalar</button>`}
+          </div>`;
+        return tarjetaEstanqueHTML(m, {
+          claseExtra: 'bandeja-card',
+          atributosExtra: `data-estado-flujo="${m.estado}" data-id="${m._id}"`,
+          extraEstadoHTML: flujoBadge,
+          pieInfoHTML: pieInfo
+        });
+      }).join('');
+    }
+
+    // Ordena las tarjetas de la bandeja por estanque (A, B, C, D)
+    function todosLosLotesBandeja(porLote) {
+      return ['ESTANQUE-A', 'ESTANQUE-B', 'ESTANQUE-C', 'ESTANQUE-D'].filter((lote) => porLote.has(lote)).map((lote) => porLote.get(lote));
+    }
+
+    // MODALES DEL SUPERVISOR (detalle solo lectura, rechazar y escalar)
+    function abrirModalDetalle(m) {
+      document.getElementById('modalDetalleLote').textContent = m.lote;
+      const FLUJO = { enviada: ['ENVIADA', 'badge-warn'], en_revision: ['EN REVISIÓN', 'badge-revision'], aprobada: ['APROBADA', 'badge-ok'], rechazada: ['RECHAZADA', 'badge-crit'], escalada: ['ESCALADA', 'badge-crit'] };
+      const [flujoTxt, flujoClase] = FLUJO[m.estado] || [(m.estado || '—').toUpperCase(), 'badge-sin'];
+      const flujoEl = document.getElementById('modalDetalleEstadoFlujo');
+      flujoEl.className = 'badge ' + flujoClase; flujoEl.textContent = flujoTxt;
+      const calEl = document.getElementById('modalDetalleCalidad');
+      calEl.className = 'badge ' + (m.calidad === 'ÓPTIMO' ? 'badge-ok' : m.calidad === 'ATENCIÓN' ? 'badge-warn' : 'badge-crit');
+      calEl.textContent = m.calidad;
+      document.getElementById('modalDetalleRegistradoPor').textContent =
+        m.registrado_por_nombre || (NOMBRES_ROL[m.registrado_por] ? `${NOMBRES_ROL[m.registrado_por]} (${ETIQUETAS_ROL[m.registrado_por] || ''})` : (m.registrado_por || '—'));
+      document.getElementById('modalDetalleFecha').textContent = new Date(m.fecha).toLocaleString('es-CL');
+      document.getElementById('modalDetalleOrigen').textContent = m.origen === 'sensor_mock' ? 'Medido' : 'Estimado';
+      document.getElementById('modalDetalleMetricas').innerHTML = htmlMetricas(m);
+      document.getElementById('modalDetalleAlertas').innerHTML = htmlAlertas(m.alertas);
+      document.getElementById('modalDetalleSupervisor').classList.remove('hidden');
+    }
+    function cerrarModalDetalle() { document.getElementById('modalDetalleSupervisor').classList.add('hidden'); }
+
+    function resumenCortoMuestra(m) { return `${m.lote} · ${m.calidad} · pH ${Number(m.valor_ph).toFixed(2)}`; }
+
+    function abrirModalRechazar(m, boton) {
+      muestraSupervisorPendiente = { muestra: m, boton };
+      document.getElementById('modalRechazarResumen').textContent = resumenCortoMuestra(m);
+      const motivoEl = document.getElementById('modalRechazarMotivo');
+      motivoEl.value = '';
+      const error = document.getElementById('modalRechazarError');
+      error.textContent = ''; error.classList.add('hidden');
+      document.getElementById('modalRechazar').classList.remove('hidden');
+      setTimeout(() => motivoEl.focus(), 30);
+    }
+    function cerrarModalRechazar() {
+      document.getElementById('modalRechazar').classList.add('hidden');
+      muestraSupervisorPendiente = null;
+    }
+
+    function abrirModalEscalar(m, boton) {
+      muestraSupervisorPendiente = { muestra: m, boton };
+      document.getElementById('modalEscalarResumen').textContent = resumenCortoMuestra(m);
+      document.getElementById('modalEscalarPrioridad').value = 'Alta';
+      const comentarioEl = document.getElementById('modalEscalarComentario');
+      comentarioEl.value = '';
+      const error = document.getElementById('modalEscalarError');
+      error.textContent = ''; error.classList.add('hidden');
+      document.getElementById('modalEscalar').classList.remove('hidden');
+      setTimeout(() => comentarioEl.focus(), 30);
+    }
+    function cerrarModalEscalar() {
+      document.getElementById('modalEscalar').classList.add('hidden');
+      muestraSupervisorPendiente = null;
+    }
+
+    function restaurarBotonSupervisor(boton) {
+      if (boton && document.contains(boton)) {
+        boton.disabled = false;
+        boton.textContent = boton.dataset.textoOriginal || boton.textContent;
+      }
+    }
+
+    document.getElementById('btnCerrarDetalle').addEventListener('click', cerrarModalDetalle);
+    document.getElementById('btnCancelarRechazo').addEventListener('click', cerrarModalRechazar);
+    document.getElementById('btnCancelarEscalar').addEventListener('click', cerrarModalEscalar);
+    document.getElementById('modalDetalleSupervisor').addEventListener('click', (ev) => { if (ev.target.id === 'modalDetalleSupervisor') cerrarModalDetalle(); });
+    document.getElementById('modalRechazar').addEventListener('click', (ev) => { if (ev.target.id === 'modalRechazar') cerrarModalRechazar(); });
+    document.getElementById('modalEscalar').addEventListener('click', (ev) => { if (ev.target.id === 'modalEscalar') cerrarModalEscalar(); });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape') return;
+      for (const [id, cerrar] of [['modalDetalleSupervisor', cerrarModalDetalle], ['modalRechazar', cerrarModalRechazar], ['modalEscalar', cerrarModalEscalar]]) {
+        if (!document.getElementById(id).classList.contains('hidden')) { cerrar(); break; }
+      }
+    });
+
+    document.getElementById('btnConfirmarRechazo').addEventListener('click', async () => {
+      const pendiente = muestraSupervisorPendiente;
+      if (!pendiente) return;
+      const { muestra, boton } = pendiente;
+      const motivoEl = document.getElementById('modalRechazarMotivo');
+      const motivo = motivoEl.value.trim();
+      const error = document.getElementById('modalRechazarError');
+      if (!motivo) {
+        error.textContent = 'Escribe el motivo del rechazo.';
+        error.classList.remove('hidden');
+        motivoEl.focus();
+        return;
+      }
+      cerrarModalRechazar();
+      if (boton) { boton.dataset.textoOriginal = boton.textContent; boton.disabled = true; boton.textContent = 'Enviando...'; }
+      try {
+        await request(`/api/muestras/${muestra._id}/transicion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacia: 'rechazada', motivoRechazo: motivo }) });
+        feedback('Muestra rechazada.'); cargarDatos();
+      } catch (err) { feedback(err.message); restaurarBotonSupervisor(boton); }
+    });
+
+    document.getElementById('btnConfirmarEscalar').addEventListener('click', async () => {
+      const pendiente = muestraSupervisorPendiente;
+      if (!pendiente) return;
+      const { muestra, boton } = pendiente;
+      const comentarioEl = document.getElementById('modalEscalarComentario');
+      const comentario = comentarioEl.value.trim();
+      const error = document.getElementById('modalEscalarError');
+      if (!comentario) {
+        error.textContent = 'Escribe un comentario para escalar al Administrador.';
+        error.classList.remove('hidden');
+        comentarioEl.focus();
+        return;
+      }
+      const prioridad = document.getElementById('modalEscalarPrioridad').value;
+      cerrarModalEscalar();
+      if (boton) { boton.dataset.textoOriginal = boton.textContent; boton.disabled = true; boton.textContent = 'Enviando...'; }
+      try {
+        await request(`/api/muestras/${muestra._id}/transicion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacia: 'escalada', motivoEscalamiento: `Prioridad ${prioridad}: ${comentario}` }) });
+        feedback('Muestra escalada.'); cargarDatos();
+      } catch (err) { feedback(err.message); restaurarBotonSupervisor(boton); }
+    });
+
+    // ACCIONES DEL SUPERVISOR (bandeja y tabla comparten este handler)
+    async function manejarAccionSupervisor(ev) {
+      const btnTomar = ev.target.closest('.btn-tomar');
+      const btnAprobar = ev.target.closest('.btn-aprobar');
+      const btnRechazar = ev.target.closest('.btn-rechazar');
+      const btnEscalar = ev.target.closest('.btn-escalar');
+      const btnVerDetalle = ev.target.closest('.btn-ver-detalle');
+      const boton = btnTomar || btnAprobar || btnRechazar || btnEscalar || btnVerDetalle;
+      if (!boton) return;
+      const muestra = muestrasSupervisorActuales.find((m) => String(m._id) === String(boton.dataset.id));
 
       try {
+        if (btnVerDetalle) { if (muestra) abrirModalDetalle(muestra); return; }
         if (btnTomar) {
-          btnTomar.disabled = true;
-          await request(`/api/muestras/${btnTomar.dataset.id}/transicion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacia: 'en_revision' }) });
+          boton.disabled = true;
+          await request(`/api/muestras/${boton.dataset.id}/transicion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacia: 'en_revision' }) });
           feedback('Has tomado la muestra.'); cargarDatos();
         }
         if (btnAprobar) {
-          if(!confirm('¿Aprobar muestra?')) return;
-          btnAprobar.disabled = true;
-          await request(`/api/muestras/${btnAprobar.dataset.id}/transicion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacia: 'aprobada' }) });
+          if (!confirm('¿Aprobar muestra?')) return;
+          boton.disabled = true;
+          await request(`/api/muestras/${boton.dataset.id}/transicion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacia: 'aprobada' }) });
           feedback('Muestra aprobada.'); cargarDatos();
         }
-        if (btnRechazar) {
-          const motivo = prompt('Motivo del rechazo:'); if (!motivo) return;
-          btnRechazar.disabled = true;
-          await request(`/api/muestras/${btnRechazar.dataset.id}/transicion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacia: 'rechazada', motivoRechazo: motivo }) });
-          feedback('Muestra rechazada.'); cargarDatos();
-        }
-        if (btnEscalar) {
-          const motivo = prompt('Motivo del escalamiento al Administrador:'); if (!motivo) return;
-          btnEscalar.disabled = true;
-          await request(`/api/muestras/${btnEscalar.dataset.id}/transicion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacia: 'escalada', motivoEscalamiento: motivo }) });
-          feedback('Muestra escalada.'); cargarDatos();
-        }
-      } catch (err) { feedback(err.message); if(btnTomar) btnTomar.disabled = false; if(btnAprobar) btnAprobar.disabled = false; if(btnRechazar) btnRechazar.disabled = false; if(btnEscalar) btnEscalar.disabled = false; }
-    });
+        if (btnRechazar) { if (muestra) abrirModalRechazar(muestra, boton); }
+        if (btnEscalar) { if (muestra) abrirModalEscalar(muestra, boton); }
+      } catch (err) { feedback(err.message); boton.disabled = false; }
+    }
+
+    document.getElementById('tbodyHistorial').addEventListener('click', manejarAccionSupervisor);
+    document.getElementById('listaBandejaSupervisor').addEventListener('click', manejarAccionSupervisor);
 
     document.getElementById('btnRefrescar').addEventListener('click', cargarDatos);
     document.getElementById('tabsRegistros').addEventListener('click', (e) => { const boton = e.target.closest('button[data-tipo]'); if (!boton) return; parametroRegistros = boton.dataset.tipo; renderRegistros(); });
