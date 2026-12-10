@@ -755,7 +755,9 @@ app.patch('/api/usuarios/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+// Rutas SPA: el cliente resuelve landing, login y panel.
+app.get(['/', '/login', '/app', '/dashboard'], (req, res) =>
+  res.sendFile(path.join(publicDir, 'index.html')));
 
 app.use((err, req, res, next) => {
   console.error(err);

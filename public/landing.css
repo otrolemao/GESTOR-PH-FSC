@@ -1,0 +1,501 @@
+/* ===== Landing pública · Fundo San Carlos ===== */
+#vistaLanding {
+  --sc-verde-900: #0f2c23;
+  --sc-verde-800: #163e32;
+  --sc-verde-700: #1b5443;
+  --sc-verde-600: #246550;
+  --sc-verde-500: #368363;
+  --sc-menta: #7fd1ac;
+  --sc-crema: #f6f7f4;
+  --sc-blanco: #ffffff;
+  --sc-texto: #25372f;
+  --sc-muted: #607067;
+  --sc-borde: #e1e7de;
+  --sc-borde-fuerte: #c9d1cb;
+  --sc-alerta: #8e2d1e;
+  --sc-alerta-fondo: #f8e1dc;
+  min-height: 100vh;
+  background: var(--sc-crema);
+  color: var(--sc-texto);
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+}
+#vistaLanding[hidden] { display: none !important; }
+
+/* ---------- Header ---------- */
+#vistaLanding .landing-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 14px clamp(18px, 5vw, 72px);
+  background: rgba(246, 247, 244, 0.92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 0;
+  border-bottom: 1px solid var(--sc-borde);
+  border-radius: 0;
+  box-shadow: none;
+}
+#vistaLanding .landing-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--sc-verde-800);
+  font-family: "Manrope", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 1.1rem;
+  line-height: 1.1;
+}
+#vistaLanding .landing-logo__icono {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--sc-verde-800);
+  color: var(--sc-menta);
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+#vistaLanding .landing-logo small {
+  display: block;
+  margin-top: 3px;
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sc-muted);
+}
+#vistaLanding .landing-nav {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+}
+#vistaLanding .landing-nav a {
+  color: var(--sc-muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-decoration: none;
+  padding: 6px 0;
+  border-bottom: 2px solid transparent;
+}
+#vistaLanding .landing-nav a:hover {
+  color: var(--sc-verde-600);
+  border-bottom-color: var(--sc-menta);
+}
+
+/* ---------- Botones ---------- */
+#vistaLanding .landing-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0.6rem 1.35rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+#vistaLanding .landing-btn:hover { transform: translateY(-1px); }
+#vistaLanding .landing-btn--primario {
+  background: var(--sc-verde-600);
+  border-color: var(--sc-verde-600);
+  color: #ffffff;
+}
+#vistaLanding .landing-btn--primario:hover {
+  background: var(--sc-verde-800);
+  border-color: var(--sc-verde-800);
+  color: #ffffff;
+}
+#vistaLanding .landing-btn--fantasma {
+  background: transparent;
+  border-color: var(--sc-borde-fuerte);
+  color: var(--sc-verde-800);
+}
+#vistaLanding .landing-btn--fantasma:hover {
+  background: #ffffff;
+  border-color: var(--sc-verde-600);
+  color: var(--sc-verde-600);
+}
+
+/* ---------- Hero ---------- */
+#vistaLanding .landing-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: clamp(48px, 7vw, 92px) clamp(18px, 5vw, 72px);
+}
+#vistaLanding .landing-hero::before {
+  content: "";
+  position: absolute;
+  top: -160px;
+  right: -180px;
+  width: 460px;
+  height: 460px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(127, 209, 172, 0.22) 0%, rgba(127, 209, 172, 0) 70%);
+  pointer-events: none;
+}
+#vistaLanding .landing-hero > * { position: relative; z-index: 1; }
+#vistaLanding .landing-eyebrow {
+  margin: 0 0 18px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sc-verde-600);
+}
+#vistaLanding .landing-hero h1 {
+  margin: 0;
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: clamp(2.2rem, 4.6vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  color: var(--sc-verde-900);
+}
+#vistaLanding .landing-hero h1 span { color: var(--sc-verde-600); }
+#vistaLanding .landing-hero__sub {
+  margin: 22px 0 0;
+  max-width: 34em;
+  font-size: clamp(1rem, 1.4vw, 1.13rem);
+  color: var(--sc-muted);
+}
+#vistaLanding .landing-hero__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+#vistaLanding .landing-hero__nota {
+  margin: 18px 0 0;
+  font-size: 0.86rem;
+  color: var(--sc-muted);
+}
+
+/* Panel ilustrativo del hero */
+#vistaLanding .landing-panel {
+  position: relative;
+  padding: 22px;
+  border-radius: 24px;
+  background: linear-gradient(165deg, var(--sc-verde-800) 0%, var(--sc-verde-900) 100%);
+  color: #ffffff;
+  box-shadow: 0 30px 60px -30px rgba(15, 44, 35, 0.55);
+}
+#vistaLanding .landing-panel__cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.82rem;
+  color: #cfe3d9;
+}
+#vistaLanding .landing-panel__vivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+#vistaLanding .landing-panel__punto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sc-menta);
+  box-shadow: 0 0 0 4px rgba(127, 209, 172, 0.18);
+}
+#vistaLanding .landing-panel__chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(248, 225, 220, 0.14);
+  border: 1px solid rgba(248, 225, 220, 0.35);
+  color: #ffd9d1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+#vistaLanding .landing-panel__metricas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 18px 0;
+}
+#vistaLanding .landing-panel__metrica {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+#vistaLanding .landing-panel__metrica span {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a9c4b8;
+}
+#vistaLanding .landing-panel__metrica strong {
+  display: block;
+  margin: 5px 0 2px;
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+}
+#vistaLanding .landing-panel__metrica small {
+  font-size: 0.72rem;
+  color: #a9c4b8;
+}
+#vistaLanding .landing-panel__alerta {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(127, 209, 172, 0.22);
+}
+#vistaLanding .landing-panel__alerta strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--sc-menta);
+}
+#vistaLanding .landing-panel__alerta p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #e3eee8;
+}
+
+/* ---------- Secciones ---------- */
+#vistaLanding .landing-seccion {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: clamp(48px, 6vw, 84px) clamp(18px, 5vw, 72px);
+}
+#vistaLanding .landing-banda {
+  background: var(--sc-blanco);
+  border-top: 1px solid var(--sc-borde);
+  border-bottom: 1px solid var(--sc-borde);
+}
+#vistaLanding .landing-seccion__cab {
+  max-width: 46em;
+  margin-bottom: clamp(28px, 4vw, 44px);
+}
+#vistaLanding .landing-seccion h2 {
+  margin: 0;
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--sc-verde-900);
+}
+#vistaLanding .landing-seccion__cab p {
+  margin: 12px 0 0;
+  color: var(--sc-muted);
+}
+
+/* ---------- Grillas y tarjetas ---------- */
+#vistaLanding .landing-grid {
+  display: grid;
+  gap: 18px;
+}
+#vistaLanding .landing-grid--sensores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#vistaLanding .landing-grid--diagnosticos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#vistaLanding .landing-grid--roles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+#vistaLanding .landing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid var(--sc-borde);
+  border-radius: 18px;
+  background: var(--sc-blanco);
+}
+#vistaLanding .landing-card__icono {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #e8f2ec;
+  color: var(--sc-verde-600);
+}
+#vistaLanding .landing-card__icono svg { width: 24px; height: 24px; }
+#vistaLanding .landing-card h3 {
+  margin: 0;
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--sc-verde-900);
+}
+#vistaLanding .landing-card p {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--sc-muted);
+}
+
+#vistaLanding .landing-diag {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: 22px;
+  border: 1px solid var(--sc-borde);
+  border-radius: 16px;
+  background: #fbfcfa;
+}
+#vistaLanding .landing-diag__num {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--sc-verde-800);
+  color: var(--sc-menta);
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+#vistaLanding .landing-diag h3 {
+  margin: 0;
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--sc-verde-900);
+}
+#vistaLanding .landing-diag__codigo {
+  display: inline-block;
+  margin: 3px 0 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  color: #7a8a80;
+}
+#vistaLanding .landing-diag p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--sc-muted);
+}
+
+#vistaLanding .landing-rol {
+  padding: 26px;
+  border: 1px solid var(--sc-borde);
+  border-radius: 18px;
+  background: var(--sc-blanco);
+}
+#vistaLanding .landing-rol__cab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#vistaLanding .landing-rol__icono {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #e8f2ec;
+  color: var(--sc-verde-600);
+}
+#vistaLanding .landing-rol__icono svg { width: 22px; height: 22px; }
+#vistaLanding .landing-rol h3 {
+  margin: 0;
+  font-family: "Manrope", system-ui, sans-serif;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--sc-verde-900);
+}
+#vistaLanding .landing-rol ul {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+  font-size: 0.92rem;
+  color: var(--sc-muted);
+}
+#vistaLanding .landing-rol li {
+  position: relative;
+  padding-left: 20px;
+}
+#vistaLanding .landing-rol li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sc-verde-500);
+}
+
+/* ---------- Footer ---------- */
+#vistaLanding .landing-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 26px clamp(18px, 5vw, 72px) 34px;
+  border: 0;
+  border-top: 1px solid var(--sc-borde);
+  background: var(--sc-crema);
+  font: 400 0.9rem/1.5 "DM Sans", sans-serif;
+  color: var(--sc-muted);
+}
+#vistaLanding .landing-footer__marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Manrope", system-ui, sans-serif;
+  font-weight: 800;
+  color: var(--sc-verde-800);
+}
+#vistaLanding .landing-footer__marca small {
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sc-muted);
+}
+#vistaLanding .landing-footer__fine { font-size: 0.78rem; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1024px) {
+  #vistaLanding .landing-grid--sensores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #vistaLanding .landing-grid--diagnosticos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #vistaLanding .landing-grid--roles { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  #vistaLanding .landing-nav { display: none; }
+  #vistaLanding .landing-hero { grid-template-columns: 1fr; }
+  #vistaLanding .landing-panel { max-width: 520px; }
+}
+@media (max-width: 620px) {
+  #vistaLanding .landing-header { padding: 12px 16px; }
+  #vistaLanding .landing-logo small { display: none; }
+  #vistaLanding .landing-hero { padding-top: 36px; }
+  #vistaLanding .landing-grid--sensores,
+  #vistaLanding .landing-grid--diagnosticos { grid-template-columns: 1fr; }
+  #vistaLanding .landing-footer { flex-direction: column; align-items: flex-start; }
+}

@@ -6,6 +6,7 @@
   <title>Fundo San Carlos - Control de pH (Lechería)</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <link rel="stylesheet" href="/design.css" />
+  <link rel="stylesheet" href="/landing.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -266,9 +267,238 @@
       .login-shell__form { place-items: start center; padding-top: 1.5rem; }
       .login-shell__cab-movil { display: flex; }
     }
+    /* ===== Vistas (landing / login / app) ===== */
+    #vistaLanding[hidden] { display: none !important; }
+    body.vista-cargando #pantallaLogin,
+    body.vista-cargando #menuPrincipal,
+    body.vista-cargando #inicio { display: none; }
+    body.vista-landing #menuPrincipal, body.vista-landing #inicio,
+    body.vista-login #menuPrincipal, body.vista-login #inicio { display: none; }
+    body.vista-landing .modal-overlay,
+    body.vista-login .modal-overlay { display: none !important; }
   </style>
 </head>
-<body>
+<body class="vista-cargando">
+  <div id="vistaLanding" hidden>
+    <header class="landing-header">
+      <a class="landing-logo" href="/" data-link aria-label="San Carlos, inicio">
+        <span class="landing-logo__icono" aria-hidden="true">SC</span>
+        <span>San Carlos<small>Gestión lechera</small></span>
+      </a>
+      <nav class="landing-nav" aria-label="Secciones de la página">
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#diagnosticos">Diagnósticos</a>
+        <a href="#roles">Roles</a>
+      </nav>
+      <a class="landing-btn landing-btn--primario" href="/login" data-link>Ingresar</a>
+    </header>
+
+    <section class="landing-hero">
+      <div class="landing-hero__texto">
+        <p class="landing-eyebrow">Fundo San Carlos · Lechería</p>
+        <h1>Calidad de leche en tiempo real, <span>sin esperar al laboratorio.</span></h1>
+        <p class="landing-hero__sub">Sensores en cada estanque, reglas que cruzan las señales y diagnósticos con su evidencia. Decide qué hacer con el lote antes de que llegue el resultado del laboratorio.</p>
+        <div class="landing-hero__acciones">
+          <a class="landing-btn landing-btn--primario" href="/login" data-link>Ingresar</a>
+          <a class="landing-btn landing-btn--fantasma" href="#como-funciona">Ver cómo funciona</a>
+        </div>
+        <p class="landing-hero__nota">Un mismo flujo para Operador, Supervisor y Administrador.</p>
+      </div>
+      <div class="landing-panel" aria-hidden="true">
+        <div class="landing-panel__cab">
+          <span class="landing-panel__vivo"><span class="landing-panel__punto"></span>Estanque A · en vivo</span>
+          <span class="landing-panel__chip">CADENA DE FRÍO</span>
+        </div>
+        <div class="landing-panel__metricas">
+          <div class="landing-panel__metrica">
+            <span>pH</span>
+            <strong>6,72</strong>
+            <small>normal</small>
+          </div>
+          <div class="landing-panel__metrica">
+            <span>Temperatura</span>
+            <strong>3,8 °C</strong>
+            <small>óptima</small>
+          </div>
+          <div class="landing-panel__metrica">
+            <span>Conductividad</span>
+            <strong>4,9 mS</strong>
+            <small>normal</small>
+          </div>
+          <div class="landing-panel__metrica">
+            <span>Grasa</span>
+            <strong>3,6 %</strong>
+            <small>estimada</small>
+          </div>
+        </div>
+        <div class="landing-panel__alerta">
+          <strong>Evidencia</strong>
+          <p>Temperatura 7,2 °C por 42 min · UFC en ascenso</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="como-funciona" class="landing-seccion">
+      <div class="landing-seccion__cab">
+        <p class="landing-eyebrow">Cómo funciona</p>
+        <h2>Cuatro señales, una lectura clara del estanque</h2>
+        <p>Cada sensor aporta una pieza. El motor de reglas las cruza y entrega un diagnóstico con la evidencia que lo respalda.</p>
+      </div>
+      <div class="landing-grid landing-grid--sensores">
+        <article class="landing-card">
+          <span class="landing-card__icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/></svg>
+          </span>
+          <h3>Temperatura</h3>
+          <p>Vigila la cadena de frío: si sube, las bacterias (UFC) se multiplican.</p>
+        </article>
+        <article class="landing-card">
+          <span class="landing-card__icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 8.5A2 2 0 0 0 6.7 21h10.6a2 2 0 0 0 1.7-3.5L14 9V3"/><path d="M7.5 15h9"/></svg>
+          </span>
+          <h3>pH</h3>
+          <p>Detecta acidificación de la leche y, si sube, una posible mastitis.</p>
+        </article>
+        <article class="landing-card">
+          <span class="landing-card__icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+          </span>
+          <h3>Conductividad (CE)</h3>
+          <p>Compensada a 25 °C. Alta sugiere mastitis; baja, agua añadida.</p>
+        </article>
+        <article class="landing-card">
+          <span class="landing-card__icono" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </span>
+          <h3>Turbidez</h3>
+          <p>Permite estimar la materia grasa. Es una estimación, no una medición directa.</p>
+        </article>
+      </div>
+    </section>
+
+    <div class="landing-banda">
+      <section id="diagnosticos" class="landing-seccion">
+        <div class="landing-seccion__cab">
+          <p class="landing-eyebrow">Siete diagnósticos</p>
+          <h2>Lo que el sistema puede detectar</h2>
+          <p>Reglas explícitas sobre las señales de los sensores. Cada alerta se muestra siempre con la evidencia que la originó.</p>
+        </div>
+        <div class="landing-grid landing-grid--diagnosticos">
+          <article class="landing-diag">
+            <span class="landing-diag__num" aria-hidden="true">01</span>
+            <div>
+              <h3>Lectura inválida</h3>
+              <span class="landing-diag__codigo">LECTURA_INVALIDA</span>
+              <p>Falla del sensor o del cableado. La medición no es confiable y no se usa para decidir.</p>
+            </div>
+          </article>
+          <article class="landing-diag">
+            <span class="landing-diag__num" aria-hidden="true">02</span>
+            <div>
+              <h3>Cadena de frío</h3>
+              <span class="landing-diag__codigo">CADENA_FRIO</span>
+              <p>La temperatura subió y las bacterias (UFC) se multiplican. Enfría el estanque y revisa el equipo.</p>
+            </div>
+          </article>
+          <article class="landing-diag">
+            <span class="landing-diag__num" aria-hidden="true">03</span>
+            <div>
+              <h3>Acidificación</h3>
+              <span class="landing-diag__codigo">ACIDIFICACION</span>
+              <p>El pH bajó: fermentación por higiene, demora en el enfriado o electrodo descalibrado.</p>
+            </div>
+          </article>
+          <article class="landing-diag">
+            <span class="landing-diag__num" aria-hidden="true">04</span>
+            <div>
+              <h3>Sospecha de mastitis</h3>
+              <span class="landing-diag__codigo">SOSPECHA_MASTITIS</span>
+              <p>Conductividad alta y/o pH alcalino. Confirma con RCS y revisa al animal.</p>
+            </div>
+          </article>
+          <article class="landing-diag">
+            <span class="landing-diag__num" aria-hidden="true">05</span>
+            <div>
+              <h3>Posible aguado</h3>
+              <span class="landing-diag__codigo">POSIBLE_AGUADO</span>
+              <p>Conductividad baja. Si además la grasa está baja, la sospecha se refuerza.</p>
+            </div>
+          </article>
+          <article class="landing-diag">
+            <span class="landing-diag__num" aria-hidden="true">06</span>
+            <div>
+              <h3>Grasa baja</h3>
+              <span class="landing-diag__codigo">GRASA_BAJA</span>
+              <p>Puede venir de la ración o de la etapa de lactancia. Contrasta con el laboratorio.</p>
+            </div>
+          </article>
+          <article class="landing-diag">
+            <span class="landing-diag__num" aria-hidden="true">07</span>
+            <div>
+              <h3>Problema de muestreo</h3>
+              <span class="landing-diag__codigo">MUESTREO</span>
+              <p>Grasa alta por cremado o modelo descalibrado. Revisa cómo se tomó la muestra.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <section id="roles" class="landing-seccion">
+      <div class="landing-seccion__cab">
+        <p class="landing-eyebrow">Tres roles</p>
+        <h2>Cada persona ve lo que le corresponde</h2>
+        <p>El sistema separa responsabilidades sin cortar el flujo: quien mide, quien escala y quien decide.</p>
+      </div>
+      <div class="landing-grid landing-grid--roles">
+        <article class="landing-rol">
+          <div class="landing-rol__cab">
+            <span class="landing-rol__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+            <h3>Operador</h3>
+          </div>
+          <ul>
+            <li>Registra mediciones con instrumentos portátiles.</li>
+            <li>Revisa el estado de los estanques.</li>
+            <li>Puede poner un estanque en cuarentena si algo no está bien.</li>
+          </ul>
+        </article>
+        <article class="landing-rol">
+          <div class="landing-rol__cab">
+            <span class="landing-rol__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
+            </span>
+            <h3>Supervisor</h3>
+          </div>
+          <ul>
+            <li>Revisa y escala las alertas.</li>
+            <li>Mira las tendencias y los criterios de calidad.</li>
+            <li>Ingresa los resultados de laboratorio.</li>
+          </ul>
+        </article>
+        <article class="landing-rol">
+          <div class="landing-rol__cab">
+            <span class="landing-rol__icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+            </span>
+            <h3>Administrador</h3>
+          </div>
+          <ul>
+            <li>Decide sobre los lotes: rechazar o liberar.</li>
+            <li>Ve las finanzas y ajusta los criterios.</li>
+            <li>Calibra la grasa y gestiona usuarios y auditoría.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <footer class="landing-footer">
+      <span class="landing-footer__marca">San Carlos <small>Gestión lechera</small></span>
+      <span>Calidad que se mide. Confianza que se construye.</span>
+      <span class="landing-footer__fine">Prototipo · datos de sensores simulados</span>
+    </footer>
+  </div>
   <div id="pantallaLogin" class="pantallaLogin">
     <div class="login-shell">
       <aside class="login-shell__marca" aria-label="San Carlos">
@@ -291,7 +521,7 @@
       </aside>
       <div class="login-shell__form">
         <div class="login-shell__caja">
-          <a class="login-shell__volver" href="/">&#8592; Volver al inicio</a>
+          <a class="login-shell__volver" href="/" data-link>&#8592; Volver al inicio</a>
           <div class="login-shell__cab-movil">
             <span class="login-shell__logo-icono" aria-hidden="true">SC</span>
             <span>San Carlos · Gestión lechera</span>
@@ -1808,9 +2038,59 @@
     }, 30000);
 
     // ===== AUTENTICACIÓN =====
+    // ===== RUTAS SPA =====
+    function normalizarRuta(pathname) {
+      if (pathname === '/login') return '/login';
+      if (pathname === '/app' || pathname === '/dashboard') return '/app';
+      return '/';
+    }
+
+    function navegar(ruta, { reemplazar = false } = {}) {
+      const destino = normalizarRuta(ruta);
+      if (reemplazar) history.replaceState({ ruta: destino }, '', destino);
+      else history.pushState({ ruta: destino }, '', destino);
+      renderRuta();
+    }
+
+    function renderRuta() {
+      const solicitada = location.pathname;
+      let ruta = normalizarRuta(solicitada);
+      if (ruta === '/' && solicitada !== '/' && solicitada !== '/dashboard') {
+        history.replaceState({ ruta: '/' }, '', '/');
+      }
+      const haySesion = !!tokenActual;
+
+      if (ruta === '/app' && !haySesion) {
+        history.replaceState({ ruta: '/login' }, '', '/login');
+        ruta = '/login';
+      } else if ((ruta === '/' || ruta === '/login') && haySesion) {
+        history.replaceState({ ruta: '/app' }, '', '/app');
+        ruta = '/app';
+      }
+
+      const esLanding = ruta === '/';
+      const esLogin = ruta === '/login';
+      const esApp = ruta === '/app';
+
+      document.getElementById('vistaLanding').hidden = !esLanding;
+      document.getElementById('pantallaLogin').style.display = esLogin ? 'block' : 'none';
+
+      document.body.classList.toggle('vista-landing', esLanding);
+      document.body.classList.toggle('vista-login', esLogin);
+      document.body.classList.toggle('vista-app', esApp);
+      document.body.classList.toggle('sin-sesion', !haySesion);
+      document.body.classList.remove('vista-cargando');
+
+      document.title = esLanding
+        ? 'San Carlos · Calidad de leche en tiempo real'
+        : esLogin
+          ? 'Ingresar · San Carlos'
+          : 'Panel · San Carlos';
+      window.scrollTo(0, 0);
+    }
+
     function mostrarLogin() {
-      document.getElementById('pantallaLogin').style.display = 'block';
-      document.body.classList.add('sin-sesion');
+      navegar('/login', { reemplazar: true });
     }
 
     function actualizarIndicadorUsuario() {
@@ -1823,20 +2103,32 @@
 
     async function cargarSesion() {
       const token = localStorage.getItem('token');
-      if (!token) { mostrarLogin(); return; }
+      tokenActual = token;
+      if (!token) { renderRuta(); return; }
       try {
         const res = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
-        if (!res.ok) { localStorage.removeItem('token'); mostrarLogin(); return; }
+        if (!res.ok) {
+          localStorage.removeItem('token');
+          tokenActual = null;
+          usuarioActual = null;
+          rolActual = 'admin';
+          renderRuta();
+          return;
+        }
         const data = await res.json();
         tokenActual = token;
         usuarioActual = data.usuario;
         rolActual = data.usuario.rol;
-        document.getElementById('pantallaLogin').style.display = 'none';
-        document.body.classList.remove('sin-sesion');
         actualizarIndicadorUsuario();
+        renderRuta();
         aplicarPermisosPorRol();
         cargarDatos();
-      } catch { mostrarLogin(); }
+      } catch {
+        tokenActual = null;
+        usuarioActual = null;
+        rolActual = 'admin';
+        renderRuta();
+      }
     }
 
     document.getElementById('formLogin').addEventListener('submit', async (e) => {
@@ -1856,9 +2148,8 @@
         tokenActual = data.token;
         usuarioActual = data.usuario;
         rolActual = data.usuario.rol;
-        document.getElementById('pantallaLogin').style.display = 'none';
-        document.body.classList.remove('sin-sesion');
         actualizarIndicadorUsuario();
+        navegar('/app');
         aplicarPermisosPorRol();
         cargarDatos();
       } catch (err) { errEl.textContent = 'Error de conexión.'; }
@@ -1879,12 +2170,26 @@
       tokenActual = null;
       usuarioActual = null;
       rolActual = 'admin';
-      document.getElementById('pantallaLogin').style.display = 'block';
-      document.body.classList.add('sin-sesion');
       actualizarIndicadorUsuario();
+      navegar('/login');
     });
 
-    // Inicio
+    // ===== ARRANQUE =====
+    // Navegación interna sin recargar (History API)
+    document.addEventListener('click', (e) => {
+      if (!(e.target instanceof Element)) return;
+      const enlace = e.target.closest('a[data-link]');
+      if (!enlace) return;
+      const href = enlace.getAttribute('href');
+      if (!href || href.startsWith('#') || href.startsWith('http')) return;
+      e.preventDefault();
+      navegar(href);
+    });
+    window.addEventListener('popstate', renderRuta);
+
+    // Primera pintura con lo que ya sabemos de localStorage; luego se valida con el servidor.
+    tokenActual = localStorage.getItem('token');
+    renderRuta();
     cargarSesion();
   </script>
 </body>
