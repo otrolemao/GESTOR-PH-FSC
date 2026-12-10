@@ -583,20 +583,20 @@
               const docs = await request('/api/operador/analisis-en-curso');
               if (docs.length) {
                 analisisActual = docs.map(pseudoMuestraDesdeEscaneo);
-                document.getElementById('btnApagar').style.display = 'block';
+                document.getElementById('btnAnalizar').style.display = 'none';
+                document.getElementById('btnDetener').style.display = 'block';
+                document.getElementById('btnApagar').style.display = 'none';
               }
             } catch { /* sin restauración posible: las tarjetas quedan en gris */ }
-          } else if (rolActual === 'supervisor') {
+          } else if (rolActual !== 'operador') {
             try { snapshots = (await request('/api/operador/analisis-en-curso')).map(pseudoMuestraDesdeEscaneo); }
             catch { snapshots = []; }
           }
 
-          // Umbrales: Operador = su análisis en curso; Supervisor = snapshot persistido
-          // o, si no hay, lo registrado por el Operador (gris si un estanque aún no tiene);
-          // Admin = historial completo.
+          // Umbrales: Operador = su análisis en curso; Supervisor y Admin = la
+          // fuente que prioriza el dato más reciente (snapshot o reporte del Operador).
           renderUmbrales(esOperador ? (analisisActual || [])
-            : rolActual === 'supervisor' ? fuenteUmbralesSupervisor(muestras, snapshots)
-            : muestras);
+            : fuenteUmbralesSupervisor(muestras, snapshots));
           renderGrafico(muestras);
         }
         
@@ -1001,9 +1001,10 @@
       renderTabla([]);
       try {
         await request('/api/operador/analisis-en-curso', { method: 'DELETE' });
+        await request('/api/operador/lecturas', { method: 'DELETE' });
         feedback('Sensores apagados. Los umbrales vuelven a estar vacíos.');
       } catch (err) {
-        feedback('Sensores apagados en pantalla, pero no se pudo borrar el análisis persistido: ' + err.message);
+        feedback('Sensores apagados en pantalla, pero no se pudo borrar el análisis persistido ni las lecturas: ' + err.message);
       }
     });
 
@@ -1506,9 +1507,9 @@
       try { await request(`/api/usuarios/${select.dataset.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rolSolicitante: 'admin', rol: select.value }) }); feedback(`Rol actualizado a ${select.value}.`); } catch (err) { feedback(err.message); cargarDatos(); }
     });
 
-    // Refresco liviano de Umbrales para el Supervisor (solo repinta esa sección)
+    // Refresco liviano de Umbrales para Supervisor y Admin (solo repinta esa sección)
     setInterval(async () => {
-      if (rolActual !== 'supervisor' || document.hidden) return;
+      if (!['supervisor', 'admin'].includes(rolActual) || document.hidden) return;
       try {
         const snaps = (await request('/api/operador/analisis-en-curso')).map(pseudoMuestraDesdeEscaneo);
         renderUmbrales(fuenteUmbralesSupervisor(muestrasSupervisorActuales, snaps));
