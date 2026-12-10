@@ -282,8 +282,9 @@ async function conectarDB() {
   conexionEnCurso = (async () => {
     if (process.env.MONGODB_URI) {
       await mongoose.connect(process.env.MONGODB_URI, { bufferCommands: false, serverSelectionTimeoutMS: 8000 });
-    } else if (process.env.VERCEL) {
-      throw new Error('Falta MONGODB_URI en Vercel.');
+    } else if (process.env.VERCEL || process.env.RENDER) {
+      // En plataformas cloud la base en memoria no es viable: los datos se perderían.
+      throw new Error('Falta MONGODB_URI. Configúrala en las variables de entorno del servicio.');
     } else {
       const { MongoMemoryServer } = require('mongodb-memory-server');
       mongoServer = await MongoMemoryServer.create();
@@ -770,7 +771,7 @@ app.use((err, req, res, next) => {
 // ==========================================
 if (require.main === module) {
   conectarDB().then(() => {
-    app.listen(PORT, () => console.log(`Servidor activo en http://localhost:${PORT}`));
+    app.listen(PORT, '0.0.0.0', () => console.log(`Servidor activo en el puerto ${PORT} (0.0.0.0)`));
   }).catch((err) => { console.error('Error al iniciar:', err); process.exit(1); });
   process.on('SIGINT', async () => { await mongoose.disconnect(); if (mongoServer) await mongoServer.stop(); process.exit(0); });
 }

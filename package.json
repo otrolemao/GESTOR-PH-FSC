@@ -2,6 +2,9 @@
   "name": "fundo-san-carlos-mongodb",
   "version": "1.0.0",
   "description": "Sistema de Gestión de Calidad de Leche con MongoDB y sensores simulados",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node api/index.js",
     "dev": "nodemon api/index.js"
