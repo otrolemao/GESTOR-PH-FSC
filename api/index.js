@@ -4,6 +4,8 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const mongoose = require('mongoose');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -34,10 +36,10 @@ const TRANSICIONES_MUESTRA = {
   en_revision: ['aprobada', 'rechazada', 'escalada']
 };
 const ACCIONES_ALERTA = ['RECHAZAR_LOTE', 'LLAMAR_LABORATORIO', 'IGNORAR'];
-const USUARIOS_DEMO = [
-  { id: 'u1', nombre: 'María González', email: 'm.gonzalez@fundo.cl', rol: 'operador' },
-  { id: 'u2', nombre: 'Carlos Rojas', email: 'c.rojas@fundo.cl', rol: 'supervisor' },
-  { id: 'u3', nombre: 'Jorge Lema', email: 'jorge.lema@fundo.cl', rol: 'admin' }
+const USUARIOS_INICIALES = [
+  { id: 'u1', username: 'operador', nombre: 'María González', email: 'm.gonzalez@fundo.cl', rol: 'operador', password: 'oper123' },
+  { id: 'u2', username: 'supervisor', nombre: 'Carlos Rojas', email: 'c.rojas@fundo.cl', rol: 'supervisor', password: 'super123' },
+  { id: 'u3', username: 'admin', nombre: 'Jorge Lema', email: 'jorge.lema@fundo.cl', rol: 'admin', password: 'admin123' }
 ];
 
 // ==========================================
@@ -157,6 +159,16 @@ const Alerta = mongoose.models.Alerta || mongoose.model('Alerta', alertaSchema);
 const Config = mongoose.models.Config || mongoose.model('Config', configSchema);
 const AnalisisEnCurso = mongoose.models.AnalisisEnCurso || mongoose.model('AnalisisEnCurso', analisisSchema);
 
+const usuarioSchema = new mongoose.Schema({
+  id: { type: String, required: true, unique: true },
+  username: { type: String, required: true, unique: true },
+  nombre: { type: String, required: true },
+  email: { type: String, required: true },
+  rol: { type: String, enum: ['operador', 'supervisor', 'admin'], required: true },
+  password: { type: String, required: true }
+});
+const Usuario = mongoose.models.Usuario || mongoose.model('Usuario', usuarioSchema);
+
 // ==========================================
 // 3. LÓGICA DE CALIDAD
 // ==========================================
@@ -235,6 +247,20 @@ async function asegurarSensores(codigosObjetivo = null) {
 let mongoServer = null; 
 let conexionEnCurso = null;
 
+async function asegurarUsuarios() {
+  for (const u of USUARIOS_INICIALES) {
+    try {
+      let usuario = await Usuario.findOne({ id: u.id });
+      if (!usuario) {
+        usuario = await Usuario.create({ ...u, password: await bcrypt.hash(u.password, 10) });
+      } else if (!usuario.username) {
+        usuario.username = u.username;
+        await usuario.save();
+      }
+    } catch (err) { console.error('Error sembrando usuarios:', err.message); }
+  }
+}
+
 async function asegurarDatosIniciales() {
   await cargarUmbrales();
   if (await Lote.countDocuments() === 0) await Lote.insertMany(LOTES_INICIALES);
@@ -263,6 +289,7 @@ async function conectarDB() {
       mongoServer = await MongoMemoryServer.create();
       await mongoose.connect(mongoServer.getUri());
     }
+    await asegurarUsuarios();
     await asegurarDatosIniciales();
   })();
   try { await conexionEnCurso; } catch (err) { conexionEnCurso = null; throw err; }
@@ -301,14 +328,54 @@ function rolDeSolicitud(req) {
 }
 
 function exigirRol(req, res, esperado) {
-  const rol = rolDeSolicitud(req);
+  const rol = (req.usuario && req.usuario.rol) || rolDeSolicitud(req);
   if (rol === esperado || (Array.isArray(esperado) && esperado.includes(rol))) return true;
   res.status(403).json({ error: `Acción restringida.` });
   return false;
 }
 
+// Middleware de autenticación: valida el JWT (Authorization: Bearer) y
+// adjunta req.usuario. Se exime /api/auth/login (y /api/auth/me se protege).
+function autenticar(req, res, next) {
+  if (req.path === '/auth/login') return next();
+  const authHeader = req.headers['authorization'] || req.headers['Authorization'];
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Falta el token de autenticación.' });
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET || 'fondo-san-carlos-secret');
+    req.usuario = { id: payload.id, rol: payload.rol, nombre: payload.nombre };
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: 'Token inválido o expirado.' });
+  }
+}
+
 app.use('/api', async (req, res, next) => {
-  try { await conectarDB(); next(); } catch (err) { next(err); }
+  try { await conectarDB(); } catch (err) { return next(err); }
+  autenticar(req, res, next);
+});
+
+// --- Rutas de Autenticación ---
+app.post('/api/auth/login', async (req, res, next) => {
+  try {
+    const { username, password } = req.body || {};
+    if (!username || !password) return res.status(400).json({ error: 'Faltan username o password.' });
+    const usuario = await Usuario.findOne({ $or: [{ username }, { email: username }] });
+    if (!usuario) return res.status(401).json({ error: 'Usuario no encontrado.' });
+    const ok = await bcrypt.compare(password, usuario.password);
+    if (!ok) return res.status(401).json({ error: 'Password incorrecto.' });
+    const token = jwt.sign({ id: usuario.id, rol: usuario.rol, nombre: usuario.nombre }, process.env.JWT_SECRET || 'fondo-san-carlos-secret', { expiresIn: '1h' });
+    res.json({ token, usuario: { id: usuario.id, nombre: usuario.nombre, rol: usuario.rol } });
+  } catch (err) { next(err); }
+});
+
+app.get('/api/auth/me', async (req, res, next) => {
+  try {
+    if (!req.usuario) return res.status(401).json({ error: 'No autenticado.' });
+    res.json({ usuario: req.usuario });
+  } catch (err) { next(err); }
 });
 
 // --- Rutas Principales ---
@@ -667,16 +734,25 @@ app.patch('/api/config', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-app.get('/api/usuarios', (req, res) => res.json(USUARIOS_DEMO));
+app.get('/api/usuarios', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'admin')) return;
+    const usuarios = await Usuario.find().select('-password');
+    res.json(usuarios);
+  } catch (err) { next(err); }
+});
 
-app.patch('/api/usuarios/:id', (req, res) => {
-  if (!exigirRol(req, res, 'admin')) return;
-  const usuario = USUARIOS_DEMO.find((u) => u.id === req.params.id);
-  if (!usuario) return res.status(404).json({ error: 'Usuario no encontrado.' });
-  const nuevoRol = normalizarRol(req.body.rol);
-  if (!['operador', 'supervisor', 'admin'].includes(nuevoRol)) return res.status(400).json({ error: 'Rol no válido.' });
-  usuario.rol = nuevoRol;
-  res.json(usuario);
+app.patch('/api/usuarios/:id', async (req, res, next) => {
+  try {
+    if (!exigirRol(req, res, 'admin')) return;
+    const usuario = await Usuario.findOne({ id: req.params.id });
+    if (!usuario) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    const nuevoRol = normalizarRol(req.body.rol);
+    if (!['operador', 'supervisor', 'admin'].includes(nuevoRol)) return res.status(400).json({ error: 'Rol no válido.' });
+    usuario.rol = nuevoRol;
+    await usuario.save();
+    res.json(await Usuario.findOne({ id: req.params.id }).select('-password'));
+  } catch (err) { next(err); }
 });
 
 app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
