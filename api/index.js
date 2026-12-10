@@ -364,9 +364,8 @@ app.post('/api/auth/login', async (req, res, next) => {
     const { username, password } = req.body || {};
     if (!username || !password) return res.status(400).json({ error: 'Faltan username o password.' });
     const usuario = await Usuario.findOne({ $or: [{ username }, { email: username }] });
-    if (!usuario) return res.status(401).json({ error: 'Usuario no encontrado.' });
-    const ok = await bcrypt.compare(password, usuario.password);
-    if (!ok) return res.status(401).json({ error: 'Password incorrecto.' });
+    const ok = usuario ? await bcrypt.compare(password, usuario.password) : false;
+    if (!usuario || !ok) return res.status(401).json({ error: 'Credenciales inválidas.' });
     const token = jwt.sign({ id: usuario.id, rol: usuario.rol, nombre: usuario.nombre }, process.env.JWT_SECRET || 'fondo-san-carlos-secret', { expiresIn: '1h' });
     res.json({ token, usuario: { id: usuario.id, nombre: usuario.nombre, rol: usuario.rol } });
   } catch (err) { next(err); }
@@ -420,6 +419,7 @@ app.get('/api/muestras', async (req, res, next) => {
 
 app.delete('/api/muestras', async (req, res, next) => {
   try {
+    if (!exigirRol(req, res, 'admin')) return;
     if (!req.body.ids || !Array.isArray(req.body.ids)) return res.status(400).json({ error: 'IDs requeridos.' });
     const idsValidos = req.body.ids.filter((id) => mongoose.Types.ObjectId.isValid(id));
     await Muestra.deleteMany({ _id: { $in: idsValidos } });
@@ -495,9 +495,12 @@ app.patch('/api/muestras/:id/decision-admin', async (req, res, next) => {
     muestra.historialEstados.push({ desde: 'escalada', hacia, usuario: nombreAdmin, rol: 'admin', motivo: motivo || undefined });
     await muestra.save();
 
-    if (accion === 'rechazar') {
-      await Lote.updateMany({ codigo: muestra.lote }, { $set: { estado: 'RECHAZADO' } });
-      await Muestra.updateMany({ lote: muestra.lote }, { $set: { estado_lote: 'RECHAZADO' } });
+    // Propagar el estado al lote y a sus muestras ANTES de responder,
+    // para que el cliente reciba estado_lote actualizado y no el valor previo.
+    if (accion === 'aprobar' || accion === 'rechazar') {
+      const estadoLote = accion === 'aprobar' ? 'APROBADO' : 'RECHAZADO';
+      await Lote.updateMany({ codigo: muestra.lote }, { $set: { estado: estadoLote } });
+      await Muestra.updateMany({ lote: muestra.lote }, { $set: { estado_lote: estadoLote } });
     }
 
     // Cerrar la escalación abierta (sale de la bandeja y del Centro de alertas del Admin).
@@ -508,7 +511,8 @@ app.patch('/api/muestras/:id/decision-admin', async (req, res, next) => {
       await notificacion.save();
     }
 
-    res.json(muestra);
+    const muestraActualizada = await Muestra.findById(muestra._id);
+    res.json(muestraActualizada || muestra);
   } catch (err) { next(err); }
 });
 
@@ -642,6 +646,7 @@ app.delete('/api/operador/lecturas', async (req, res, next) => {
 
 app.post('/api/operador/registrar', async (req, res, next) => {
   try {
+    if (!exigirRol(req, res, 'operador')) return;
     const { lote, ph, temperatura, conductividad, grasa, volumen_litros, motivo, operador, nombreOperador } = req.body;
     const evaluacion = evaluarCalidad(ph, temperatura, conductividad, grasa);
     const identidad = identidadOperador(operador, nombreOperador);
