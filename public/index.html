@@ -551,6 +551,19 @@
       return /operador/i.test(m.registrado_por || '') || /operador/i.test(m.registrado_por_nombre || '');
     }
 
+    // Fuente de Umbrales para el Supervisor: por estanque gana el dato más reciente
+    // entre el análisis en curso persistido (snapshot) y el último reporte del Operador.
+    function fuenteUmbralesSupervisor(muestras, snapshots) {
+      const porLote = new Map();
+      const considerar = (m) => {
+        const actual = porLote.get(m.lote);
+        if (!actual || new Date(m.fecha) > new Date(actual.fecha)) porLote.set(m.lote, m);
+      };
+      (muestras || []).filter(esRegistroOperador).forEach(considerar);
+      (snapshots || []).forEach(considerar);
+      return [...porLote.values()];
+    }
+
     async function cargarDatos() {
       try {
         const esOperador = rolActual === 'operador';
@@ -582,7 +595,7 @@
           // o, si no hay, lo registrado por el Operador (gris si un estanque aún no tiene);
           // Admin = historial completo.
           renderUmbrales(esOperador ? (analisisActual || [])
-            : rolActual === 'supervisor' ? [...snapshots, ...muestras.filter(esRegistroOperador)]
+            : rolActual === 'supervisor' ? fuenteUmbralesSupervisor(muestras, snapshots)
             : muestras);
           renderGrafico(muestras);
         }
@@ -1492,6 +1505,15 @@
       const select = e.target.closest('.user-rol'); if (!select) return;
       try { await request(`/api/usuarios/${select.dataset.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rolSolicitante: 'admin', rol: select.value }) }); feedback(`Rol actualizado a ${select.value}.`); } catch (err) { feedback(err.message); cargarDatos(); }
     });
+
+    // Refresco liviano de Umbrales para el Supervisor (solo repinta esa sección)
+    setInterval(async () => {
+      if (rolActual !== 'supervisor' || document.hidden) return;
+      try {
+        const snaps = (await request('/api/operador/analisis-en-curso')).map(pseudoMuestraDesdeEscaneo);
+        renderUmbrales(fuenteUmbralesSupervisor(muestrasSupervisorActuales, snaps));
+      } catch { /* reintenta en el siguiente ciclo */ }
+    }, 30000);
 
     // Inicio
     aplicarPermisosPorRol();
